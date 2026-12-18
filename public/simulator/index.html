@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Radio Haru — 로컬 시뮬레이터</title>
+<style>
+  :root { --bg:#12131a; --panel:#1c1e29; --line:#2c3040; --text:#f1ede3; --muted:#9aa0b4; --amber:#f0b35c; --rose:#e58a8a; --green:#7fc8a9; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Pretendard','Noto Sans KR',sans-serif; line-height:1.55; }
+  .wrap { max-width:720px; margin:0 auto; padding:20px 16px 80px; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
+  h1 { font-size:20px; margin:0; letter-spacing:-.01em; }
+  h1 small { display:block; font-size:12px; color:var(--muted); font-weight:500; }
+  .pill { font-size:12px; font-weight:700; border-radius:999px; padding:4px 10px; border:1px solid var(--line); color:var(--muted); }
+  .pill.on { color:#14231f; background:var(--green); border-color:var(--green); }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:14px 16px; margin-top:12px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  label { font-size:12px; color:var(--muted); font-weight:700; }
+  input, select, button { font-family:inherit; }
+  input[type=text], select { background:#141621; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:9px 11px; font-size:14px; min-height:42px; }
+  input[type=text] { flex:1; min-width:140px; }
+  button { border:1px solid var(--line); background:#232636; color:var(--text); border-radius:10px; padding:9px 13px; font-weight:700; font-size:14px; cursor:pointer; min-height:42px; }
+  button.primary { background:var(--amber); color:#1a1408; border-color:var(--amber); }
+  button.chip { font-size:13px; font-weight:600; padding:7px 11px; min-height:36px; border-radius:999px; background:#1a1d2a; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .transcript { display:grid; gap:10px; min-height:220px; max-height:52vh; overflow-y:auto; padding:4px 2px; }
+  .msg { max-width:88%; padding:10px 13px; border-radius:14px; font-size:14.5px; white-space:pre-wrap; }
+  .msg.user { justify-self:end; background:#2a3147; border-bottom-right-radius:4px; }
+  .msg.haru { justify-self:start; background:#262218; border:1px solid #3c3421; border-bottom-left-radius:4px; }
+  .msg.haru .who { font-size:11px; font-weight:800; color:var(--amber); letter-spacing:.04em; display:block; margin-bottom:2px; }
+  .msg.note { justify-self:center; background:transparent; color:var(--muted); font-size:12px; border:1px dashed var(--line); border-radius:10px; padding:6px 10px; }
+  .msg.play { justify-self:start; background:#18251f; border:1px solid #2f5142; border-radius:14px; padding:10px 12px; display:grid; gap:6px; }
+  audio { width:100%; min-width:220px; height:34px; }
+  .status { display:flex; gap:14px; flex-wrap:wrap; font-size:12.5px; color:var(--muted); }
+  .status b { color:var(--text); }
+  .mem { font-size:13px; color:var(--muted); white-space:pre-wrap; }
+  .mem b { color:var(--text); }
+  .hint { font-size:12px; color:var(--muted); margin-top:8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Radio Haru <small>하루 · 로컬 시뮬레이터 (실제 Conversation Relay WebSocket 프로토콜)</small></h1>
+    <span class="pill" id="conn">연결 안 됨</span>
+  </header>
+
+  <div class="panel">
+    <div class="row">
+      <label for="caller">발신자 ID</label>
+      <input type="text" id="caller" value="demo-caller" />
+      <label for="lang">언어</label>
+      <select id="lang"><option value="ko">한국어</option><option value="en">English</option></select>
+      <button class="primary" id="callBtn">전화 걸기</button>
+      <button id="hangBtn" disabled>끊기</button>
+    </div>
+    <div class="hint">전화를 걸면 서버가 저장된 기억을 확인해 첫 인사를 보냅니다. 같은 발신자 ID로 두 번째 전화를 걸면 지난 약속을 먼저 물어봐요. 아무 말도 하지 않고 기다리면 3초 뒤 1단계 복구가 시작됩니다.</div>
+  </div>
+
+  <div class="panel">
+    <div class="transcript" id="transcript"></div>
+  </div>
+
+  <div class="panel">
+    <div class="row" style="margin-bottom:8px">
+      <input type="text" id="msg" placeholder="하루에게 말 걸기…" disabled />
+      <button class="primary" id="sendBtn" disabled>보내기</button>
+    </div>
+    <div class="row">
+      <button class="chip" data-say="오늘 좀 힘들었어요">오늘 좀 힘들었어요</button>
+      <button class="chip" data-say="신나는 노래 듣고 싶어요">신나는 노래 듣고 싶어요</button>
+      <button class="chip" data-say="금요일에 산책할게요">금요일에 산책할게요</button>
+      <button class="chip" data-say="나 지난번에 뭐라고 했지?">나 지난번에 뭐라고 했지?</button>
+      <button class="chip" data-say="음...">음... (오인식 테스트)</button>
+      <button class="chip" id="dtmf1" data-dtmf="1" disabled>DTMF 1</button>
+      <button class="chip" id="dtmf2" data-dtmf="2" disabled>DTMF 2</button>
+      <button class="chip" id="dtmf3" data-dtmf="3" disabled>DTMF 3</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="status">
+      <span>세션: <b id="session">—</b></span>
+      <span>복구 단계: <b id="stage">0</b></span>
+      <span>마이크 대신 텍스트로 <code>prompt</code> 메시지를 보냅니다</span>
+    </div>
+    <div class="mem" id="memory" style="margin-top:10px"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id)
+  const transcript = $('transcript')
+  let ws = null
+  let haruBubble = null
+  let sessionId = null
+
+  function addMessage(cls, text, who) {
+    const div = document.createElement('div')
+    div.className = 'msg ' + cls
+    if (who) {
+      const span = document.createElement('span')
+      span.className = 'who'
+      span.textContent = who
+      div.appendChild(span)
+    }
+    const body = document.createElement('span')
+    body.textContent = text || ''
+    div.appendChild(body)
+    transcript.appendChild(div)
+    transcript.scrollTop = transcript.scrollHeight
+    return div
+  }
+
+  function setConnected(on) {
+    $('conn').textContent = on ? '통화 중' : '연결 안 됨'
+    $('conn').classList.toggle('on', on)
+    $('callBtn').disabled = on
+    $('hangBtn').disabled = !on
+    $('msg').disabled = !on
+    $('sendBtn').disabled = !on
+    for (const id of ['dtmf1', 'dtmf2', 'dtmf3']) $(id).disabled = !on
+  }
+
+  function duration(ms) { return `${(ms / 1000).toFixed(1)}초 타이머` }
+
+  function handleMessage(msg) {
+    if (msg.type === 'text') {
+      if (!haruBubble) haruBubble = addMessage('haru', '', '하루 (Haru)')
+      const body = haruBubble.querySelector('span:last-child')
+      body.textContent += msg.token || ''
+      if (msg.last) {
+        haruBubble = null
+        transcript.scrollTop = transcript.scrollHeight
+      }
+      return
+    }
+    if (msg.type === 'play') {
+      const box = document.createElement('div')
+      box.className = 'msg play'
+      const title = document.createElement('div')
+      title.style.fontWeight = '800'
+      title.textContent = '♫ ' + (msg.title || '신청곡')
+      const audio = document.createElement('audio')
+      audio.controls = true
+      audio.autoplay = true
+      audio.src = msg.source
+      box.append(title, audio)
+      transcript.appendChild(box)
+      transcript.scrollTop = transcript.scrollHeight
+      return
+    }
+    if (msg.type === 'end') {
+      addMessage('note', '하루가 전화를 따뜻하게 마무리했어요. (Conversation Relay end)')
+      return
+    }
+  }
+
+  function connect() {
+    const caller = $('caller').value.trim() || 'demo-caller'
+    const lang = $('lang').value
+    sessionId = 'sim-' + Math.random().toString(36).slice(2, 10)
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+    ws = new WebSocket(`${proto}://${location.host}/ws?caller=${encodeURIComponent(caller)}&lang=${lang}&sessionId=${sessionId}`)
+    $('session').textContent = sessionId
+    transcript.innerHTML = ''
+    haruBubble = null
+    setConnected(true)
+
+    ws.onopen = () => {
+      ws.send(JSON.stringify({
+        type: 'setup',
+        sessionId,
+        from: caller,
+        customParameters: { caller, lang },
+      }))
+      refreshMemory(caller)
+    }
+    ws.onmessage = (e) => {
+      let msg
+      try { msg = JSON.parse(e.data) } catch { return }
+      handleMessage(msg)
+      if (msg.type === 'text' && msg.last) refreshMemory(caller)
+    }
+    ws.onclose = () => {
+      if (ws) addMessage('note', '통화가 끝났어요.')
+      ws = null
+      setConnected(false)
+      refreshMemory(caller)
+    }
+    ws.onerror = () => { addMessage('note', '연결 오류 — 서버가 실행 중인지 확인하세요.') }
+  }
+
+  function hangup() {
+    if (ws) ws.close()
+  }
+
+  function sendPrompt(text) {
+    if (!ws || ws.readyState !== 1 || !text.trim()) return
+    addMessage('user', text.trim())
+    ws.send(JSON.stringify({ type: 'prompt', voicePrompt: text.trim(), last: true }))
+  }
+
+  async function refreshMemory(caller) {
+    try {
+      const res = await fetch('/api/memory?caller=' + encodeURIComponent(caller))
+      const data = await res.json()
+      const m = data.memory || {}
+      const lines = []
+      lines.push(`<b>저장된 약속</b>: ${data.promise ? `${escapeHtml(data.promise.text)} (${data.promise.due_on || '기한 없음'})` : '없음'}`)
+      lines.push(`<b>관찰</b>: ${m.observations?.length ? m.observations.map(escapeHtml).join(' · ') : '없음'}`)
+      lines.push(`<b>요약</b>: ${m.summaries?.length ? m.summaries.slice(-2).map(escapeHtml).join(' / ') : '없음'}`)
+      $('memory').innerHTML = lines.join('<br />')
+    } catch { /* ignore */ }
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+  }
+
+  $('callBtn').addEventListener('click', connect)
+  $('hangBtn').addEventListener('click', hangup)
+  $('sendBtn').addEventListener('click', () => { sendPrompt($('msg').value); $('msg').value = '' })
+  $('msg').addEventListener('keydown', (e) => { if (e.key === 'Enter') { sendPrompt($('msg').value); $('msg').value = '' } })
+  document.querySelectorAll('[data-say]').forEach((b) => b.addEventListener('click', () => sendPrompt(b.dataset.say)))
+  document.querySelectorAll('[data-dtmf]').forEach((b) => b.addEventListener('click', () => {
+    if (!ws || ws.readyState !== 1) return
+    addMessage('note', `DTMF ${b.dataset.dtmf} 전송`)
+    ws.send(JSON.stringify({ type: 'dtmf', digit: b.dataset.dtmf }))
+  }))
+
+  setConnected(false)
+  refreshMemory($('caller').value)
+})()
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+# dependencies
+node_modules/
+
+# local data written at runtime (promise + memory store)
+data/*.json
+data/*.tmp
+
+# environment / secrets
+.env
+.env.local
+.env.*.local
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+*.log

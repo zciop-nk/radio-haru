@@ -1,0 +1,39 @@
+{
+  "generatedBy": "scripts/make-clips.mjs",
+  "sampleRate": 8000,
+  "secondsPerClip": 15,
+  "clips": {
+    "quiet": [
+      {
+        "title": "새벽 두 시의 창가",
+        "file": "quiet-01.wav",
+        "dj_line_ko": "조용한 밤에 어울리는 노래를 준비했어요.",
+        "dj_line_en": "Here is something quiet for the late hour."
+      }
+    ],
+    "hopeful": [
+      {
+        "title": "내일의 첫 버스",
+        "file": "hopeful-01.wav",
+        "dj_line_ko": "조금 따뜻한 마음으로 이번 주를 시작할 수 있는 노래예요.",
+        "dj_line_en": "A warm little song for starting the week."
+      }
+    ],
+    "rainy": [
+      {
+        "title": "빗소리 정류장",
+        "file": "rainy-01.wav",
+        "dj_line_ko": "빗소리처럼 천천히 흘러가는 노래예요.",
+        "dj_line_en": "Something that falls slowly, like rain at the bus stop."
+      }
+    ],
+    "upbeat": [
+      {
+        "title": "금요일의 신호등",
+        "file": "upbeat-01.wav",
+        "dj_line_ko": "오늘 밤엔 이 노래로 기분을 좀 올려 볼까요?",
+        "dj_line_en": "Let's lift the night with this one."
+      }
+    ]
+  }
+}
