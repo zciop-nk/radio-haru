@@ -17,9 +17,23 @@ import {
   recallLine,
 } from './persona.mjs'
 import { dtmfAnswer, extractKeyword, recoveryLine, tokenizeText } from './recovery.mjs'
+import { analyzeLanguage } from './language.mjs'
 import { HARU_TOOLS } from './llm.mjs'
 
 const WEEKDAYS = { 일: 0, 월: 1, 화: 2, 수: 3, 목: 4, 금: 5, 토: 6 }
+const WEEKDAYS_EN = {
+  sunday: 0,
+  monday: 1,
+  tuesday: 2,
+  wednesday: 3,
+  thursday: 4,
+  friday: 5,
+  saturday: 6,
+}
+
+function capitalise(word) {
+  return word ? word[0].toUpperCase() + word.slice(1) : ''
+}
 
 function isoDate(d) {
   const y = d.getFullYear()
@@ -40,9 +54,17 @@ export function detectDueOn(text, now = new Date()) {
     d.setDate(d.getDate() + 2)
     return isoDate(d)
   }
-  const m = s.match(/(월|화|수|목|금|토|일)요일/);
+  const m = s.match(/(월|화|수|목|금|토|일)요일/)
   if (m) {
     const target = WEEKDAYS[m[1]]
+    const d = new Date(now)
+    const diff = (target - d.getDay() + 7) % 7
+    d.setDate(d.getDate() + diff)
+    return isoDate(d)
+  }
+  const mEn = s.match(/\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i)
+  if (mEn) {
+    const target = WEEKDAYS_EN[mEn[1].toLowerCase()]
     const d = new Date(now)
     const diff = (target - d.getDay() + 7) % 7
     d.setDate(d.getDate() + diff)
@@ -127,7 +149,9 @@ export function createDj({ store, clips, llm = null, publicBaseUrl = '', now = (
   // ---- opening line -------------------------------------------------------
   function openCall({ callerId, lang }) {
     const memory = store.getMemory(callerId)
-    const effectiveLang = lang === 'en' || memory.traits?.language === 'en' ? 'en' : 'ko'
+    const traitLang = memory.traits?.language === 'en' ? 'en' : memory.traits?.language === 'ko' ? 'ko' : null
+    // An explicit English request or an English profile wins; otherwise Korean.
+    const effectiveLang = lang === 'en' || traitLang === 'en' ? 'en' : 'ko'
     const promise = store.getOpenPromise(callerId)
     let text
     let greetingPromised = false
@@ -135,7 +159,10 @@ export function createDj({ store, clips, llm = null, publicBaseUrl = '', now = (
       store.markPromiseAsked(promise.id)
       text = promiseGreeting(promise.text, effectiveLang)
       greetingPromised = true
-      store.addObservation(callerId, `지난 약속(${promise.text})을 다시 물어봤다`)
+      store.addObservation(
+        callerId,
+        effectiveLang === 'en' ? `asked again about last promise (${promise.text})` : `지난 약속(${promise.text})을 다시 물어봤다`,
+      )
     } else if (memory.observations.length > 0) {
       const detail = memory.observations[memory.observations.length - 1]
       text = recallGreeting(detail, effectiveLang)
@@ -144,8 +171,13 @@ export function createDj({ store, clips, llm = null, publicBaseUrl = '', now = (
     }
     histories.set(callerId, [{ role: 'assistant', content: text }])
     callState.set(callerId, { lang: effectiveLang, promiseMade: false, greetingPromised })
-    store.startCall(callerId)
-    return { text, lang: effectiveLang }
+    const call = store.startCall(callerId)
+    return {
+      text,
+      lang: effectiveLang,
+      callNumber: call?.callNumber || 1,
+      profileLang: traitLang,
+    }
   }
 
   // ---- local rule-based reply --------------------------------------------
@@ -164,7 +196,7 @@ export function createDj({ store, clips, llm = null, publicBaseUrl = '', now = (
           lang === 'en'
             ? `${clip.dj_line} Tonight's request: ${clip.title}.`
             : `${clip.dj_line} 오늘 밤의 신청곡, ${clip.title}입니다.`
-        store.addObservation(callerId, `${mood} 분위기의 노래를 신청했다`)
+        store.addObservation(callerId, lang === 'en' ? `requested an ${mood} song` : `${mood} 분위기의 노래를 신청했다`)
         return {
           reply,
           play: { source: clipUrl(clip), title: clip.title, dj_line: clip.dj_line, mood: clip.mood },
@@ -180,12 +212,12 @@ export function createDj({ store, clips, llm = null, publicBaseUrl = '', now = (
       if (promiseText) {
         const due = detectDueOn(s, now())
         store.savePromise(callerId, { text: promiseText, due_on: due })
-        store.addObservation(callerId, `약속을 했다: ${promiseText}`)
+        store.addObservation(callerId, lang === 'en' ? `made a promise: ${promiseText}` : `약속을 했다: ${promiseText}`)
         state.promiseMade = true
         callState.set(callerId, state)
         const reply =
           lang === 'en'
-            ? `${promiseText}. I'll keep that for you. See you next time.`
+            ? `${capitalise(promiseText)}. I'll keep that for you. See you next time.`
             : `${promiseText}. 제가 기억하고 있을게요. 다음에 또 들려주세요.`
         return { reply, toolCalls: ['save_promise'], savedPromise: { text: promiseText, due_on: due } }
       }
@@ -207,7 +239,15 @@ export function createDj({ store, clips, llm = null, publicBaseUrl = '', now = (
     // 4. Rough day / feelings -> observation
     if (/(힘들|우울|지쳤|피곤|tired|rough|hard|exhaust|슬퍼|sad)/i.test(s)) {
       const day = s.match(/(월|화|수|목|금|토|일)요일/)
-      const obs = day ? `${day[1]}요일이 힘들었다` : '힘든 하루를 보냈다'
+      const dayEn = s.match(/\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i)
+      const obs =
+        lang === 'en'
+          ? dayEn
+            ? `${capitalise(dayEn[1].toLowerCase())} was rough`
+            : 'had a hard day'
+          : day
+            ? `${day[1]}요일이 힘들었다`
+            : '힘든 하루를 보냈다'
       store.addObservation(callerId, obs)
       const reply =
         lang === 'en'
@@ -331,8 +371,42 @@ export function createDj({ store, clips, llm = null, publicBaseUrl = '', now = (
     openCall,
 
     async *stream({ callerId, text, lang, signal }) {
-      const state = callState.get(callerId) || { lang: lang === 'en' ? 'en' : 'ko' }
-      const effectiveLang = lang === 'en' ? 'en' : state.lang || 'ko'
+      const state = callState.get(callerId) || { lang: lang === 'en' ? 'en' : 'ko', promiseMade: false }
+      if (!callState.has(callerId)) callState.set(callerId, state)
+
+      // Per-utterance Korean/English auto-detection. A confident detection wins
+      // over the session's current language; numbers/punct/silence keep it.
+      const detection = analyzeLanguage(text)
+      const previousLang = state.lang || (lang === 'en' ? 'en' : 'ko')
+      const effectiveLang = detection.lang || previousLang
+      const changed = Boolean(detection.lang) && detection.lang !== previousLang
+      if (changed) {
+        state.lang = effectiveLang
+        callState.set(callerId, state)
+      }
+      if (detection.lang) {
+        // Remember the language as a profile trait so the next call's greeting
+        // and the TwiML <ConversationRelay language> follow the caller.
+        if (store.getMemory(callerId).traits?.language !== effectiveLang) {
+          store.setTrait(callerId, 'language', effectiveLang)
+        }
+        yield {
+          type: 'language',
+          lang: effectiveLang,
+          previousLang,
+          changed,
+          detection: {
+            lang: detection.lang,
+            ko: detection.koScore,
+            en: detection.enScore,
+            koShare: Math.round(detection.koShare * 100) / 100,
+            enShare: Math.round(detection.enShare * 100) / 100,
+            hangulSyllables: detection.hangulSyllables,
+            latinLetters: detection.latinLetters,
+            text: String(text || '').trim().slice(0, 60),
+          },
+        }
+      }
       pushHistory(callerId, 'user', text)
 
       let fallback = null
@@ -387,17 +461,46 @@ export function createDj({ store, clips, llm = null, publicBaseUrl = '', now = (
         .filter(Boolean)
       const promises = store.listPromises({ callerId, limit: 1 })
       const state = callState.get(callerId)
+      const isEn = state?.lang === 'en'
       if (save) {
         let summary = ''
         if (userTexts.length > 0) {
-          summary = `통화: ${userTexts.join(' / ').slice(0, 140)}`
-          if (state?.promiseMade && promises[0]) summary += ` · 약속: ${promises[0].text}`
+          summary = isEn ? `Call: ${userTexts.join(' / ').slice(0, 140)}` : `통화: ${userTexts.join(' / ').slice(0, 140)}`
+          if (state?.promiseMade && promises[0]) summary += isEn ? ` · Promise: ${promises[0].text}` : ` · 약속: ${promises[0].text}`
           store.addSummary(callerId, summary)
         }
         store.endLatestCall(callerId, summary)
       }
       histories.delete(callerId)
       callState.delete(callerId)
+    },
+
+    /** Snapshot for the live simulator HUD (memory, promises, call state). */
+    getHudData(callerId) {
+      const memory = store.getMemory(callerId)
+      const state = callState.get(callerId) || null
+      const promises = store.listPromises({ callerId, limit: 6 }).map((p) => ({
+        id: p.id,
+        text: p.text,
+        due_on: p.due_on,
+        status: p.status,
+        created_at: p.created_at,
+        asked_at: p.asked_at,
+      }))
+      return {
+        memory: {
+          traits: memory.traits || {},
+          observations: memory.observations || [],
+          summaries: memory.summaries || [],
+          callCount: memory.callCount || 0,
+          lastCallAt: memory.lastCallAt || null,
+        },
+        promises,
+        openPromise: promises.find((p) => p.status === 'open') || null,
+        call: state
+          ? { lang: state.lang, promiseMade: Boolean(state.promiseMade), greetingPromised: Boolean(state.greetingPromised) }
+          : null,
+      }
     },
 
     getHistory(callerId) {

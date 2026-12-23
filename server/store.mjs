@@ -84,6 +84,7 @@ export function createStore(dataDir) {
         traits: {},
         observations: [],
         summaries: [],
+        callCount: 0,
         createdAt: new Date().toISOString(),
         lastCallAt: null,
       }
@@ -97,6 +98,13 @@ export function createStore(dataDir) {
     getMemory(callerId) {
       const p = ensureProfile(callerId)
       return JSON.parse(JSON.stringify(p))
+    },
+
+    /** Read-only lookup: returns null for an unknown caller without creating a profile. */
+    peekMemory(callerId) {
+      const db = loadMemory()
+      const p = db.profiles[callerId]
+      return p ? JSON.parse(JSON.stringify(p)) : null
     },
 
     setTrait(callerId, key, value) {
@@ -200,8 +208,11 @@ export function createStore(dataDir) {
       db.calls.push(row)
       while (db.calls.length > MAX_CALLS) db.calls.shift()
       saveCalls()
-      this.touchCall(callerId)
-      return { ...row }
+      const profile = ensureProfile(callerId)
+      profile.callCount = (profile.callCount || 0) + 1
+      profile.lastCallAt = new Date().toISOString()
+      saveMemory()
+      return { ...row, callNumber: profile.callCount }
     },
 
     endLatestCall(callerId, summary) {

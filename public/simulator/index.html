@@ -3,236 +3,1050 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Radio Haru — 로컬 시뮬레이터</title>
+<title>Radio Haru — Live Call HUD</title>
 <style>
-  :root { --bg:#12131a; --panel:#1c1e29; --line:#2c3040; --text:#f1ede3; --muted:#9aa0b4; --amber:#f0b35c; --rose:#e58a8a; --green:#7fc8a9; }
+  :root {
+    --bg: #0d0f16;
+    --panel: #171b28;
+    --panel-2: #1e2334;
+    --line: rgba(255, 255, 255, .075);
+    --line-strong: rgba(255, 255, 255, .14);
+    --text: #f3efe6;
+    --muted: #9ba3b9;
+    --dim: #6f7790;
+    --amber: #f4b55f;
+    --amber-soft: rgba(244, 181, 95, .14);
+    --rose: #ee8f94;
+    --rose-soft: rgba(238, 143, 148, .14);
+    --green: #7dd6ae;
+    --green-soft: rgba(125, 214, 174, .14);
+    --blue: #8db4ff;
+    --blue-soft: rgba(141, 180, 255, .14);
+    --radius: 20px;
+  }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Pretendard','Noto Sans KR',sans-serif; line-height:1.55; }
-  .wrap { max-width:720px; margin:0 auto; padding:20px 16px 80px; }
-  header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
-  h1 { font-size:20px; margin:0; letter-spacing:-.01em; }
-  h1 small { display:block; font-size:12px; color:var(--muted); font-weight:500; }
-  .pill { font-size:12px; font-weight:700; border-radius:999px; padding:4px 10px; border:1px solid var(--line); color:var(--muted); }
-  .pill.on { color:#14231f; background:var(--green); border-color:var(--green); }
-  .panel { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:14px 16px; margin-top:12px; }
-  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-  label { font-size:12px; color:var(--muted); font-weight:700; }
-  input, select, button { font-family:inherit; }
-  input[type=text], select { background:#141621; color:var(--text); border:1px solid var(--line); border-radius:10px; padding:9px 11px; font-size:14px; min-height:42px; }
-  input[type=text] { flex:1; min-width:140px; }
-  button { border:1px solid var(--line); background:#232636; color:var(--text); border-radius:10px; padding:9px 13px; font-weight:700; font-size:14px; cursor:pointer; min-height:42px; }
-  button.primary { background:var(--amber); color:#1a1408; border-color:var(--amber); }
-  button.chip { font-size:13px; font-weight:600; padding:7px 11px; min-height:36px; border-radius:999px; background:#1a1d2a; }
-  button:disabled { opacity:.45; cursor:not-allowed; }
-  .transcript { display:grid; gap:10px; min-height:220px; max-height:52vh; overflow-y:auto; padding:4px 2px; }
-  .msg { max-width:88%; padding:10px 13px; border-radius:14px; font-size:14.5px; white-space:pre-wrap; }
-  .msg.user { justify-self:end; background:#2a3147; border-bottom-right-radius:4px; }
-  .msg.haru { justify-self:start; background:#262218; border:1px solid #3c3421; border-bottom-left-radius:4px; }
-  .msg.haru .who { font-size:11px; font-weight:800; color:var(--amber); letter-spacing:.04em; display:block; margin-bottom:2px; }
-  .msg.note { justify-self:center; background:transparent; color:var(--muted); font-size:12px; border:1px dashed var(--line); border-radius:10px; padding:6px 10px; }
-  .msg.play { justify-self:start; background:#18251f; border:1px solid #2f5142; border-radius:14px; padding:10px 12px; display:grid; gap:6px; }
-  audio { width:100%; min-width:220px; height:34px; }
-  .status { display:flex; gap:14px; flex-wrap:wrap; font-size:12.5px; color:var(--muted); }
-  .status b { color:var(--text); }
-  .mem { font-size:13px; color:var(--muted); white-space:pre-wrap; }
-  .mem b { color:var(--text); }
-  .hint { font-size:12px; color:var(--muted); margin-top:8px; }
+  html { font-size: 16px; }
+  body {
+    margin: 0;
+    color: var(--text);
+    line-height: 1.55;
+    font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', sans-serif;
+    background:
+      radial-gradient(1100px 520px at 12% -8%, rgba(244, 181, 95, .11), transparent 60%),
+      radial-gradient(900px 520px at 100% 0%, rgba(141, 180, 255, .10), transparent 55%),
+      linear-gradient(160deg, #0d0f16 0%, #10131e 45%, #12101a 100%);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  .app { max-width: 1240px; margin: 0 auto; padding: 22px 20px 64px; }
+
+  /* ---------- top bar ---------- */
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand-mark { width: 46px; height: 46px; border-radius: 16px; display: grid; place-items: center; font-size: 22px; background: linear-gradient(145deg, #2a2418, #1b1f2e); border: 1px solid var(--line-strong); color: var(--amber); box-shadow: 0 8px 26px rgba(0, 0, 0, .35); }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -.02em; font-weight: 800; }
+  .brand-sub { font-weight: 600; font-size: 13px; color: var(--muted); margin-left: 6px; }
+  .tagline { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+  .top-actions { display: flex; align-items: center; gap: 10px; }
+  .conn-pill { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 700; border-radius: 999px; padding: 6px 13px; border: 1px solid var(--line-strong); color: var(--muted); background: rgba(255, 255, 255, .03); }
+  .conn-pill::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #4a5068; }
+  .conn-pill.on { color: #10251d; background: var(--green); border-color: var(--green); }
+  .conn-pill.on::before { background: #10251d; animation: blink 1.2s infinite; }
+  .ghost-link { font-size: 13px; font-weight: 700; color: var(--amber); text-decoration: none; border: 1px solid rgba(244, 181, 95, .3); border-radius: 999px; padding: 7px 13px; background: rgba(244, 181, 95, .08); }
+  .ghost-link:hover { background: rgba(244, 181, 95, .16); }
+
+  /* ---------- panels & controls ---------- */
+  .panel { background: linear-gradient(180deg, rgba(30, 35, 52, .92), rgba(23, 27, 40, .92)); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 18px 40px -24px rgba(0, 0, 0, .65); }
+  .control-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 14px; padding: 14px 16px; margin-bottom: 14px; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
+  input[type=text], select { background: #111524; color: var(--text); border: 1px solid var(--line-strong); border-radius: 12px; padding: 10px 12px; font-size: 14.5px; min-height: 44px; outline: none; transition: border-color .15s; font-family: inherit; }
+  input[type=text]:focus, select:focus { border-color: rgba(244, 181, 95, .55); }
+  input::placeholder { color: var(--dim); }
+  #caller { width: 190px; }
+  #lang { min-width: 126px; }
+  button { font-family: inherit; border: 1px solid var(--line-strong); background: #232a40; color: var(--text); border-radius: 12px; padding: 10px 16px; font-weight: 700; font-size: 14.5px; min-height: 44px; cursor: pointer; transition: transform .08s, filter .15s, opacity .15s; }
+  button:hover:not(:disabled) { filter: brightness(1.12); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .38; cursor: not-allowed; }
+  button.primary { background: linear-gradient(135deg, #ffc978, #f4b55f); color: #201708; border-color: #f4b55f; }
+  .buttons { display: flex; gap: 8px; }
+  .replay-group { display: flex; align-items: center; gap: 8px; margin-left: auto; padding-left: 14px; border-left: 1px solid var(--line); flex-wrap: wrap; }
+  .replay-label { font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
+  button.replay { background: linear-gradient(135deg, rgba(244, 181, 95, .18), rgba(238, 143, 148, .14)); border-color: rgba(244, 181, 95, .38); color: #ffe0b5; padding: 10px 14px; font-size: 13.5px; }
+  .banner { margin: 0 0 14px; padding: 12px 16px; border-radius: 14px; background: linear-gradient(90deg, rgba(244, 181, 95, .2), rgba(238, 143, 148, .12)); border: 1px solid rgba(244, 181, 95, .38); font-size: 14px; font-weight: 700; color: #ffe6c2; display: flex; gap: 10px; align-items: center; }
+  .banner[hidden] { display: none; }
+
+  /* ---------- layout ---------- */
+  .grid { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); gap: 16px; align-items: start; }
+  .call-col, .hud-col { display: grid; gap: 14px; }
+  @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+
+  /* ---------- call column ---------- */
+  .call-panel { padding: 18px 18px 14px; display: flex; flex-direction: column; gap: 14px; }
+  .call-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .call-title { display: flex; align-items: center; gap: 10px; font-size: 15.5px; }
+  .live-dot { width: 9px; height: 9px; border-radius: 50%; background: #4a5068; transition: .2s; }
+  .live-dot.on { background: #ff6b6b; box-shadow: 0 0 0 5px rgba(255, 107, 107, .16), 0 0 18px rgba(255, 107, 107, .7); animation: blink 1.4s infinite; }
+  .call-meta { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); flex-wrap: wrap; }
+  .call-num { font-weight: 700; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); padding: 3px 10px; border-radius: 999px; font-size: 12px; letter-spacing: .02em; }
+  .lang-badge { font-weight: 800; font-size: 12px; letter-spacing: .06em; padding: 3px 10px; border-radius: 999px; background: var(--amber-soft); color: var(--amber); border: 1px solid rgba(244, 181, 95, .3); }
+  .lang-badge.lang-en { background: var(--blue-soft); color: var(--blue); border-color: rgba(141, 180, 255, .35); }
+  .lang-badge.flash { animation: langPop .9s ease-out; }
+  #langSource { font-size: 12px; color: var(--muted); }
+  #session { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--dim); }
+
+  .mic-row { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 16px; background: rgba(255, 255, 255, .035); border: 1px solid var(--line); }
+  .mic-orb { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 19px; background: #20263a; border: 1px solid var(--line-strong); position: relative; flex: none; transition: .2s; }
+  .mic-orb::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid transparent; opacity: 0; }
+  .mic-orb.speaking { background: rgba(244, 181, 95, .16); border-color: rgba(244, 181, 95, .45); }
+  .mic-orb.speaking::after { border-color: rgba(244, 181, 95, .5); opacity: 1; animation: ring 1.3s ease-out infinite; }
+  .mic-orb.listening { background: rgba(125, 214, 174, .12); border-color: rgba(125, 214, 174, .4); }
+  .mic-orb.listening::after { border-color: rgba(125, 214, 174, .4); opacity: 1; animation: ring 1.9s ease-out infinite; }
+  .mic-orb.thinking { background: rgba(141, 180, 255, .12); border-color: rgba(141, 180, 255, .4); }
+  .mic-orb.ended { opacity: .45; }
+  .mic-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+  .mic-text strong { font-size: 14.5px; }
+  .mic-text span { font-size: 12.5px; color: var(--muted); }
+  .countdown { width: 152px; flex: none; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+  .countdown-bar { width: 100%; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, .08); overflow: hidden; }
+  .countdown-fill { height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, var(--amber), var(--rose)); transition: width .12s linear; }
+  .countdown-fill.hot { background: linear-gradient(90deg, var(--rose), #ff6b6b); }
+  #countdownText { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  @media (max-width: 560px) { .countdown { width: 110px; } }
+
+  .transcript { display: flex; flex-direction: column; gap: 10px; min-height: 330px; max-height: 48vh; overflow-y: auto; padding: 6px 4px 10px; scroll-behavior: smooth; }
+  .empty-transcript { color: var(--dim); font-size: 13.5px; text-align: center; margin: auto; padding: 28px 10px; }
+  .msg { max-width: 86%; padding: 11px 14px; border-radius: 16px; font-size: 15px; white-space: pre-wrap; line-height: 1.55; display: flex; flex-direction: column; gap: 3px; }
+  .msg .meta { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--dim); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .msg.haru .who { color: var(--amber); font-weight: 800; letter-spacing: .03em; font-size: 11.5px; }
+  .msg.user { align-self: flex-end; background: #2b3554; border-bottom-right-radius: 5px; }
+  .msg.user .meta { justify-content: flex-end; }
+  .msg.haru { align-self: flex-start; background: #232133; border: 1px solid rgba(244, 181, 95, .16); border-bottom-left-radius: 5px; }
+  .msg.note { align-self: center; background: transparent; color: var(--muted); font-size: 12.5px; border: 1px dashed var(--line-strong); border-radius: 999px; padding: 6px 14px; }
+  .msg.play { align-self: flex-start; background: #17241f; border: 1px solid rgba(125, 214, 174, .25); border-radius: 16px; padding: 12px 14px; min-width: 260px; display: grid; gap: 8px; }
+  .msg.play .play-title { font-weight: 800; font-size: 14.5px; color: var(--green); }
+  audio { width: 100%; height: 34px; }
+
+  .input-panel { padding: 14px 16px; }
+  .input-row { display: flex; gap: 8px; }
+  .input-row input[type=text] { flex: 1; min-width: 120px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+  .chips button { font-size: 13px; font-weight: 600; padding: 7px 12px; min-height: 34px; border-radius: 999px; background: rgba(255, 255, 255, .045); border: 1px solid var(--line); color: var(--text); }
+  .chips button:hover:not(:disabled) { border-color: rgba(244, 181, 95, .5); background: rgba(244, 181, 95, .1); }
+  .chips button.dtmf { background: rgba(125, 214, 174, .08); border-color: rgba(125, 214, 174, .25); color: var(--green); }
+  .hint { font-size: 12.5px; color: var(--dim); margin: 10px 0 0; }
+
+  /* ---------- HUD column ---------- */
+  .hud-card { padding: 16px 18px 18px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .card-head h2 { font-size: 16.5px; margin: 0; display: flex; align-items: baseline; gap: 8px; font-weight: 800; letter-spacing: -.01em; }
+  .card-head h2 span { font-size: 11px; letter-spacing: .14em; color: var(--dim); font-weight: 800; }
+  .count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 600; }
+
+  .lang-meter { margin-bottom: 14px; padding: 11px 12px; border-radius: 14px; background: rgba(141, 180, 255, .05); border: 1px solid rgba(141, 180, 255, .12); }
+  .meter-head { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .meter-head span:first-child { font-weight: 700; color: #cfd6ea; flex: none; }
+  #langMeterText { color: var(--text); font-weight: 600; text-align: right; }
+  .meter-bar { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, .07); overflow: hidden; display: flex; }
+  .meter-ko { background: linear-gradient(90deg, #f4b55f, #ffcf8a); transition: width .35s ease; }
+  .meter-en { background: linear-gradient(90deg, #8db4ff, #6f97e8); transition: width .35s ease; }
+
+  .mem-block + .mem-block { margin-top: 14px; }
+  .mem-block h3 { margin: 0 0 7px; font-size: 12px; letter-spacing: .05em; color: var(--muted); font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  .mem-block h3 span { color: var(--dim); font-weight: 600; font-size: 11px; }
+  .mem-block h3 em { font-style: normal; margin-left: auto; font-size: 11.5px; color: var(--amber); font-weight: 700; background: var(--amber-soft); padding: 1px 8px; border-radius: 999px; }
+  .trait-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .trait-chip { font-size: 12.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: rgba(244, 181, 95, .1); border: 1px solid rgba(244, 181, 95, .25); color: #ffd9a3; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .obs-list, .sum-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .obs-list li, .sum-list li { font-size: 14px; padding: 8px 11px; border-radius: 11px; background: rgba(255, 255, 255, .035); border: 1px solid transparent; color: #e7e4dc; line-height: 1.45; display: flex; gap: 8px; }
+  .obs-list li::before, .sum-list li::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--amber); flex: none; margin-top: 7px; opacity: .75; }
+  .sum-list li::before { background: var(--blue); }
+  .obs-list li.mem-empty, .sum-list li.mem-empty { background: transparent; color: var(--dim); font-size: 13px; padding: 4px 2px; }
+  .obs-list li.mem-empty::before, .sum-list li.mem-empty::before { display: none; }
+  .mem-empty { font-size: 13px; color: var(--dim); }
+  .obs-list li.new, .sum-list li.new, .trait-chip.new { animation: flashIn 1.8s ease-out; }
+
+  .promise-open { padding: 15px 16px; border-radius: 16px; background: linear-gradient(145deg, rgba(244, 181, 95, .14), rgba(244, 181, 95, .04)); border: 1px solid rgba(244, 181, 95, .32); }
+  .promise-open.new { animation: promisePop 1.7s ease-out; }
+  .promise-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .promise-text { font-size: 19px; font-weight: 800; letter-spacing: -.015em; line-height: 1.3; }
+  .promise-meta { font-size: 12.5px; color: var(--muted); margin-top: 5px; }
+  .promise-hint { margin-top: 11px; font-size: 12.5px; color: #ffd9a3; font-weight: 600; display: flex; gap: 6px; align-items: center; }
+  .promise-hint.asked { color: var(--green); }
+  .badge { font-size: 11px; font-weight: 800; border-radius: 999px; padding: 3px 9px; white-space: nowrap; flex: none; }
+  .badge.open { background: rgba(244, 181, 95, .2); color: var(--amber); }
+  .badge.asked { background: rgba(125, 214, 174, .18); color: var(--green); }
+  .badge.superseded { background: rgba(255, 255, 255, .08); color: var(--muted); }
+  .badge.done { background: rgba(125, 214, 174, .14); color: var(--green); }
+  .promise-others { margin-top: 10px; display: grid; gap: 6px; }
+  .promise-other { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 12px; background: rgba(255, 255, 255, .03); font-size: 13px; color: var(--muted); }
+  .promise-other s { color: var(--dim); }
+  .promise-other.new { animation: flashIn 1.8s ease-out; }
+
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .steps li { position: relative; padding: 9px 8px 9px; border-radius: 14px; background: rgba(255, 255, 255, .03); border: 1px solid var(--line); display: flex; gap: 6px; align-items: flex-start; transition: .2s; min-height: 68px; }
+  .steps li b { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; background: rgba(255, 255, 255, .07); color: var(--muted); flex: none; }
+  .steps li span { font-size: 12px; font-weight: 700; line-height: 1.32; display: flex; flex-direction: column; gap: 2px; word-break: keep-all; }
+  .steps li small { font-size: 10px; color: var(--dim); font-weight: 600; overflow-wrap: anywhere; }
+  .steps li.done { border-color: rgba(125, 214, 174, .25); background: rgba(125, 214, 174, .06); }
+  .steps li.done b { background: rgba(125, 214, 174, .25); color: var(--green); }
+  .steps li.active { border-color: rgba(238, 143, 148, .6); background: rgba(238, 143, 148, .13); box-shadow: 0 0 0 1px rgba(238, 143, 148, .25), 0 10px 26px -14px rgba(238, 143, 148, .5); }
+  .steps li.active b { background: var(--rose); color: #2a0f11; }
+  .steps li.active span { color: #ffd9da; }
+  @media (max-width: 520px) { .steps { grid-template-columns: repeat(2, 1fr); } }
+  .recovery-reason { margin-top: 12px; font-size: 13.5px; color: #d9d5cc; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .035); line-height: 1.45; }
+  .recovery-reason strong { color: var(--rose); }
+  .recovery-log { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 5px; }
+  .recovery-log li { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; font-variant-numeric: tabular-nums; }
+  .recovery-log li b { color: var(--rose); font-weight: 800; }
+  .hud-note { font-size: 11.5px; color: var(--dim); padding: 0 6px; line-height: 1.5; }
+
+  @keyframes blink { 50% { opacity: .35; } }
+  @keyframes ring { 0% { transform: scale(.92); opacity: .8; } 100% { transform: scale(1.3); opacity: 0; } }
+  @keyframes langPop { 0% { transform: scale(1.35); box-shadow: 0 0 0 6px rgba(244, 181, 95, .3); } 100% { transform: none; box-shadow: none; } }
+  @keyframes flashIn { 0% { background: rgba(244, 181, 95, .38); border-color: rgba(244, 181, 95, .7); transform: translateY(-2px); } 100% { background: rgba(255, 255, 255, .035); border-color: transparent; transform: none; } }
+  @keyframes promisePop { 0% { box-shadow: 0 0 0 0 rgba(244, 181, 95, .55); transform: scale(.985); } 30% { transform: scale(1.012); } 100% { box-shadow: 0 0 0 18px rgba(244, 181, 95, 0); transform: none; } }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <h1>Radio Haru <small>하루 · 로컬 시뮬레이터 (실제 Conversation Relay WebSocket 프로토콜)</small></h1>
-    <span class="pill" id="conn">연결 안 됨</span>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">◐</div>
+      <div>
+        <h1>Radio Haru <span class="brand-sub">하루 · 로컬 시뮬레이터 · Live Call HUD</span></h1>
+        <p class="tagline">실제 Conversation Relay WebSocket 프로토콜 · 발화 언어 자동 감지(KO↔EN) · 기억·약속·복구 단계 실시간 관찰</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <span class="conn-pill" id="conn">연결 안 됨</span>
+      <a class="ghost-link" href="/onair" target="_blank" rel="noopener">ON AIR 페이지 ↗</a>
+    </div>
   </header>
 
-  <div class="panel">
-    <div class="row">
+  <section class="panel control-bar">
+    <div class="field">
       <label for="caller">발신자 ID</label>
-      <input type="text" id="caller" value="demo-caller" />
-      <label for="lang">언어</label>
-      <select id="lang"><option value="ko">한국어</option><option value="en">English</option></select>
+      <input type="text" id="caller" value="demo-caller" autocomplete="off" />
+    </div>
+    <div class="field">
+      <label for="lang">시작 언어</label>
+      <select id="lang">
+        <option value="auto">자동 감지 (Auto)</option>
+        <option value="ko">한국어</option>
+        <option value="en">English</option>
+      </select>
+    </div>
+    <div class="buttons">
       <button class="primary" id="callBtn">전화 걸기</button>
       <button id="hangBtn" disabled>끊기</button>
     </div>
-    <div class="hint">전화를 걸면 서버가 저장된 기억을 확인해 첫 인사를 보냅니다. 같은 발신자 ID로 두 번째 전화를 걸면 지난 약속을 먼저 물어봐요. 아무 말도 하지 않고 기다리면 3초 뒤 1단계 복구가 시작됩니다.</div>
-  </div>
-
-  <div class="panel">
-    <div class="transcript" id="transcript"></div>
-  </div>
-
-  <div class="panel">
-    <div class="row" style="margin-bottom:8px">
-      <input type="text" id="msg" placeholder="하루에게 말 걸기…" disabled />
-      <button class="primary" id="sendBtn" disabled>보내기</button>
+    <div class="replay-group">
+      <span class="replay-label">원클릭 데모</span>
+      <button class="replay" id="replayKo">▶ 2회차 리플레이 · KO</button>
+      <button class="replay" id="replayEn">▶ 2-call replay · EN</button>
     </div>
-    <div class="row">
-      <button class="chip" data-say="오늘 좀 힘들었어요">오늘 좀 힘들었어요</button>
-      <button class="chip" data-say="신나는 노래 듣고 싶어요">신나는 노래 듣고 싶어요</button>
-      <button class="chip" data-say="금요일에 산책할게요">금요일에 산책할게요</button>
-      <button class="chip" data-say="나 지난번에 뭐라고 했지?">나 지난번에 뭐라고 했지?</button>
-      <button class="chip" data-say="음...">음... (오인식 테스트)</button>
-      <button class="chip" id="dtmf1" data-dtmf="1" disabled>DTMF 1</button>
-      <button class="chip" id="dtmf2" data-dtmf="2" disabled>DTMF 2</button>
-      <button class="chip" id="dtmf3" data-dtmf="3" disabled>DTMF 3</button>
-    </div>
-  </div>
+  </section>
 
-  <div class="panel">
-    <div class="status">
-      <span>세션: <b id="session">—</b></span>
-      <span>복구 단계: <b id="stage">0</b></span>
-      <span>마이크 대신 텍스트로 <code>prompt</code> 메시지를 보냅니다</span>
-    </div>
-    <div class="mem" id="memory" style="margin-top:10px"></div>
-  </div>
+  <div class="banner" id="banner" hidden></div>
+
+  <main class="grid">
+    <!-- ================= LEFT: LIVE CALL ================= -->
+    <section class="call-col">
+      <div class="panel call-panel">
+        <div class="call-head">
+          <div class="call-title">
+            <span class="live-dot" id="liveDot"></span>
+            <strong id="callLabel">통화 대기 중</strong>
+            <span class="call-num" id="callNum">—</span>
+          </div>
+          <div class="call-meta">
+            <span class="lang-badge" id="langBadge" title="하루가 지금 말하는 언어">KO</span>
+            <span id="langSource">—</span>
+            <span id="session"></span>
+          </div>
+        </div>
+
+        <div class="mic-row">
+          <div class="mic-orb" id="micOrb">🎙</div>
+          <div class="mic-text">
+            <strong id="micLabel">대기 중</strong>
+            <span id="micSub">전화를 걸면 실시간 대화가 여기에서 시작됩니다</span>
+          </div>
+          <div class="countdown" title="다음 복구 단계까지 남은 시간">
+            <div class="countdown-bar"><div class="countdown-fill" id="countdownFill"></div></div>
+            <span id="countdownText">—</span>
+          </div>
+        </div>
+
+        <div class="transcript" id="transcript">
+          <div class="empty-transcript">전화를 걸면 여기에 실시간 대화가 표시됩니다. 오른쪽 HUD에서 하루의 기억·약속·복구 단계가 같이 움직여요.</div>
+        </div>
+      </div>
+
+      <div class="panel input-panel">
+        <div class="input-row">
+          <input type="text" id="msg" placeholder="하루에게 말 걸기…" disabled autocomplete="off" />
+          <button class="primary" id="sendBtn" disabled>보내기</button>
+        </div>
+        <div class="chips" id="chips"></div>
+        <p class="hint">아무 말 없이 기다리면 3초 뒤 1단계 복구가 시작됩니다. 한글/영어 비율로 발화 언어를 감지해 하루의 응답 언어가 자동으로 바뀌고, “음…” 같은 짧은 발화는 오인식으로 보고 다음 복구 단계로 넘어가요.</p>
+      </div>
+    </section>
+
+    <!-- ================= RIGHT: LIVE HUD ================= -->
+    <section class="hud-col">
+      <div class="panel hud-card">
+        <div class="card-head">
+          <h2>기억 <span>MEMORY</span></h2>
+          <span class="count" id="memCounts">—</span>
+        </div>
+        <div class="lang-meter">
+          <div class="meter-head">
+            <span>발화 언어 자동 감지</span>
+            <span id="langMeterText">아직 감지된 발화가 없어요</span>
+          </div>
+          <div class="meter-bar"><div class="meter-ko" id="meterKo" style="width:0%"></div><div class="meter-en" id="meterEn" style="width:0%"></div></div>
+        </div>
+        <div class="mem-block">
+          <h3>Traits <span>성향</span></h3>
+          <div class="trait-chips" id="traits"></div>
+        </div>
+        <div class="mem-block">
+          <h3>Observations <span>관찰</span><em id="obsCount">0</em></h3>
+          <ul class="obs-list" id="observations"></ul>
+        </div>
+        <div class="mem-block">
+          <h3>Summaries <span>통화 요약</span><em id="sumCount">0</em></h3>
+          <ul class="sum-list" id="summaries"></ul>
+        </div>
+      </div>
+
+      <div class="panel hud-card">
+        <div class="card-head">
+          <h2>약속 <span>PROMISES</span></h2>
+          <span class="count" id="promiseCount">—</span>
+        </div>
+        <div id="promises"></div>
+      </div>
+
+      <div class="panel hud-card">
+        <div class="card-head">
+          <h2>침묵·오인식 복구 <span>RECOVERY 1→2→3</span></h2>
+          <span class="count" id="stageBadge">STAGE 0</span>
+        </div>
+        <ol class="steps" id="steps">
+          <li data-step="1"><b>1</b><span>소프트 재시도<small>Soft retry</small></span></li>
+          <li data-step="2"><b>2</b><span>되묻고 확인<small>Paraphrase &amp; confirm</small></span></li>
+          <li data-step="3"><b>3</b><span>DTMF·문자<small>Another route</small></span></li>
+          <li data-step="4"><b>4</b><span>따뜻한 마무리<small>Warm close</small></span></li>
+        </ol>
+        <div class="recovery-reason" id="recoveryReason"></div>
+        <ul class="recovery-log" id="recoveryLog"></ul>
+      </div>
+
+      <p class="hud-note">HUD 프레임(<code>type:'hud'</code>)은 시뮬레이터(<code>?hud=1</code>)에만 전송됩니다 — Twilio 실통화에는 <code>text</code>·<code>play</code>·<code>end</code>만 나갑니다.</p>
+    </section>
+  </main>
 </div>
 
 <script>
 (function () {
+  'use strict'
   const $ = (id) => document.getElementById(id)
   const transcript = $('transcript')
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+  function el(tag, cls, text) {
+    const node = document.createElement(tag)
+    if (cls) node.className = cls
+    if (text != null) node.textContent = text
+    return node
+  }
+  const pad2 = (n) => String(n).padStart(2, '0')
+  const nowClock = () => { const d = new Date(); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}` }
+  const fmtTime = (value) => {
+    if (value == null) return ''
+    try { const d = new Date(value); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}` } catch { return '' }
+  }
+  const fmtDateTime = (iso) => {
+    if (!iso) return ''
+    try { return new Date(iso).toLocaleString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) } catch { return iso }
+  }
+
+  // ------------------------------------------------------------------ state
   let ws = null
   let haruBubble = null
   let sessionId = null
+  let turnsCompleted = 0
+  let turnWaiters = []
+  let replayActive = false
+  let replayCancelled = false
+  let snap = null
+  let prevSnap = null
+  let countdown = null
+  let langFlashUntil = 0
+  let flashTimer = null
+  let bannerTimer = null
+  let lastChipLang = ''
+  let memBootstrapped = false
+  const flashUntil = { obs: new Map(), sum: new Map(), trait: new Map(), promise: new Map(), asked: new Map() }
+  const renderKeys = { mem: '', promise: '', recovery: '' }
 
+  const LANG_SOURCE_LABEL = { auto: '발화에서 자동 전환', explicit: '명시 선택', profile: '저장된 언어 프로필', default: '기본값' }
+  const MIC_LABEL = {
+    idle: ['대기 중', '전화를 걸면 실시간 대화가 여기에서 시작됩니다'],
+    thinking: ['생각 중…', '하루가 다음 말을 고르고 있어요'],
+    speaking: ['하루가 말하는 중', '토큰 스트리밍으로 응답을 보내는 중'],
+    listening: ['듣는 중', '3.0초 동안 조용하면 1단계 복구가 시작됩니다'],
+    ended: ['통화 종료', '따뜻하게 마무리했어요'],
+  }
+  const REASON_LABEL = { silence: '침묵', misrecognition: '오인식·짧은 발화', error: '기술 오류' }
+
+  // ------------------------------------------------------------------ transcript
   function addMessage(cls, text, who) {
-    const div = document.createElement('div')
-    div.className = 'msg ' + cls
+    transcript.querySelector('.empty-transcript')?.remove()
+    const div = el('div', 'msg ' + cls)
     if (who) {
-      const span = document.createElement('span')
-      span.className = 'who'
-      span.textContent = who
-      div.appendChild(span)
+      const head = el('span', 'meta')
+      head.appendChild(el('span', 'who', who))
+      div.appendChild(head)
     }
-    const body = document.createElement('span')
-    body.textContent = text || ''
-    div.appendChild(body)
+    div.appendChild(el('span', 'body', text || ''))
+    div.appendChild(el('span', 'meta', nowClock()))
     transcript.appendChild(div)
     transcript.scrollTop = transcript.scrollHeight
     return div
   }
 
-  function setConnected(on) {
-    $('conn').textContent = on ? '통화 중' : '연결 안 됨'
-    $('conn').classList.toggle('on', on)
-    $('callBtn').disabled = on
-    $('hangBtn').disabled = !on
-    $('msg').disabled = !on
-    $('sendBtn').disabled = !on
-    for (const id of ['dtmf1', 'dtmf2', 'dtmf3']) $(id).disabled = !on
+  function addPlay(msg) {
+    transcript.querySelector('.empty-transcript')?.remove()
+    const box = el('div', 'msg play')
+    box.appendChild(el('div', 'play-title', '♫ ' + (msg.title || '신청곡')))
+    const audio = document.createElement('audio')
+    audio.controls = true
+    audio.autoplay = true
+    audio.src = msg.source
+    box.appendChild(audio)
+    transcript.appendChild(box)
+    transcript.scrollTop = transcript.scrollHeight
   }
 
-  function duration(ms) { return `${(ms / 1000).toFixed(1)}초 타이머` }
+  // ------------------------------------------------------------------ websocket
+  function flushWaiters() {
+    while (turnWaiters.length && turnWaiters[0].target <= turnsCompleted) turnWaiters.shift().resolve()
+  }
+  function waitForTurnAfter(n) {
+    if (turnsCompleted > n) return Promise.resolve()
+    return new Promise((resolve) => turnWaiters.push({ target: n + 1, resolve }))
+  }
 
   function handleMessage(msg) {
     if (msg.type === 'text') {
       if (!haruBubble) haruBubble = addMessage('haru', '', '하루 (Haru)')
-      const body = haruBubble.querySelector('span:last-child')
+      const body = haruBubble.querySelector('.body')
       body.textContent += msg.token || ''
       if (msg.last) {
         haruBubble = null
         transcript.scrollTop = transcript.scrollHeight
+        turnsCompleted += 1
+        flushWaiters()
       }
       return
     }
-    if (msg.type === 'play') {
-      const box = document.createElement('div')
-      box.className = 'msg play'
-      const title = document.createElement('div')
-      title.style.fontWeight = '800'
-      title.textContent = '♫ ' + (msg.title || '신청곡')
-      const audio = document.createElement('audio')
-      audio.controls = true
-      audio.autoplay = true
-      audio.src = msg.source
-      box.append(title, audio)
-      transcript.appendChild(box)
-      transcript.scrollTop = transcript.scrollHeight
-      return
-    }
+    if (msg.type === 'play') { addPlay(msg); return }
     if (msg.type === 'end') {
       addMessage('note', '하루가 전화를 따뜻하게 마무리했어요. (Conversation Relay end)')
       return
     }
+    if (msg.type === 'hud') { applySnapshot(msg.snapshot, msg.event); return }
   }
 
-  function connect() {
-    const caller = $('caller').value.trim() || 'demo-caller'
-    const lang = $('lang').value
-    sessionId = 'sim-' + Math.random().toString(36).slice(2, 10)
-    const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-    ws = new WebSocket(`${proto}://${location.host}/ws?caller=${encodeURIComponent(caller)}&lang=${lang}&sessionId=${sessionId}`)
-    $('session').textContent = sessionId
-    transcript.innerHTML = ''
-    haruBubble = null
-    setConnected(true)
+  function connect(opts = {}) {
+    return new Promise((resolve, reject) => {
+      const callerVal = String(opts.caller ?? $('caller').value).trim() || 'demo-caller'
+      const langVal = opts.lang ?? $('lang').value
+      const langParam = langVal === 'en' || langVal === 'ko' ? langVal : ''
+      sessionId = 'sim-' + Math.random().toString(36).slice(2, 10)
+      const q = new URLSearchParams({ caller: callerVal, sessionId, hud: '1' })
+      if (langParam) q.set('lang', langParam)
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws'
+      const sock = new WebSocket(`${proto}://${location.host}/ws?${q.toString()}`)
+      ws = sock
+      let opened = false
 
-    ws.onopen = () => {
-      ws.send(JSON.stringify({
-        type: 'setup',
-        sessionId,
-        from: caller,
-        customParameters: { caller, lang },
-      }))
-      refreshMemory(caller)
-    }
-    ws.onmessage = (e) => {
-      let msg
-      try { msg = JSON.parse(e.data) } catch { return }
-      handleMessage(msg)
-      if (msg.type === 'text' && msg.last) refreshMemory(caller)
-    }
-    ws.onclose = () => {
-      if (ws) addMessage('note', '통화가 끝났어요.')
-      ws = null
-      setConnected(false)
-      refreshMemory(caller)
-    }
-    ws.onerror = () => { addMessage('note', '연결 오류 — 서버가 실행 중인지 확인하세요.') }
+      transcript.innerHTML = '<div class="empty-transcript">연결 중…</div>'
+      haruBubble = null
+      turnsCompleted = 0
+      turnWaiters = []
+      countdown = null
+      resetFlashes()
+      snap = null
+      prevSnap = null
+      renderKeys.mem = renderKeys.promise = renderKeys.recovery = ''
+      $('session').textContent = sessionId
+      updateCountdown()
+      refreshControls()
+
+      sock.onopen = () => {
+        if (sock !== ws) return
+        opened = true
+        const params = { caller: callerVal }
+        if (langParam) params.lang = langParam
+        sock.send(JSON.stringify({ type: 'setup', sessionId, from: callerVal, customParameters: params }))
+        refreshControls()
+        resolve()
+      }
+      sock.onmessage = (e) => {
+        if (sock !== ws) return
+        let msg
+        try { msg = JSON.parse(e.data) } catch { return }
+        handleMessage(msg)
+      }
+      sock.onclose = () => {
+        if (sock !== ws) return
+        ws = null
+        while (turnWaiters.length) turnWaiters.shift().resolve()
+        addMessage('note', '통화가 끝났어요 — 통화 요약이 기억(Summaries)에 저장됩니다')
+        markEnded()
+        refreshControls()
+        setTimeout(() => { if (!ws) refreshMemory(callerVal) }, 280)
+      }
+      sock.onerror = () => {
+        if (sock !== ws) return
+        if (!opened) reject(new Error('ws_error'))
+        else addMessage('note', '연결 오류 — 서버가 실행 중인지 확인하세요.')
+      }
+    })
   }
 
-  function hangup() {
-    if (ws) ws.close()
+  function markEnded() {
+    if (!snap) return
+    snap = { ...snap, mic: 'ended', recovery: { ...(snap.recovery || {}), countdown: null } }
+    countdown = null
+    updateCountdown()
+    renderAll()
   }
+
+  function hangup() { if (ws) ws.close() }
 
   function sendPrompt(text) {
-    if (!ws || ws.readyState !== 1 || !text.trim()) return
-    addMessage('user', text.trim())
-    ws.send(JSON.stringify({ type: 'prompt', voicePrompt: text.trim(), last: true }))
+    const t = String(text || '').trim()
+    if (!t || !ws || ws.readyState !== 1) return
+    addMessage('user', t)
+    ws.send(JSON.stringify({ type: 'prompt', voicePrompt: t, last: true }))
+  }
+  function sendDtmf(digit) {
+    if (!ws || ws.readyState !== 1) return
+    addMessage('note', `DTMF ${digit} 전송`)
+    ws.send(JSON.stringify({ type: 'dtmf', digit }))
   }
 
+  // ------------------------------------------------------------------ snapshot
+  function idleSnapshot(caller) {
+    return {
+      caller: caller || $('caller').value.trim() || 'demo-caller',
+      callNumber: 0,
+      lang: $('lang').value === 'en' ? 'en' : 'ko',
+      langSource: 'default',
+      detection: null,
+      mic: 'idle',
+      stage: 0,
+      recovery: { stage: 0, reason: null, keyword: '', countdown: null },
+      recoveryLog: [],
+      memory: { traits: {}, observations: [], summaries: [], callCount: 0, lastCallAt: null },
+      promises: [],
+      openPromise: null,
+      call: null,
+      at: Date.now(),
+    }
+  }
+
+  function resetFlashes() {
+    for (const m of Object.values(flashUntil)) m.clear()
+    langFlashUntil = 0
+  }
+  function addFlash(store, key, ms = 2000) { flashUntil[store].set(key, Date.now() + ms) }
+  function activeFlash(store) {
+    const now = Date.now()
+    const out = []
+    for (const [k, until] of flashUntil[store]) { if (until > now) out.push(k); else flashUntil[store].delete(k) }
+    return out
+  }
+  function flashSet(store) {
+    const now = Date.now()
+    const s = new Set()
+    for (const [k, until] of flashUntil[store]) if (until > now) s.add(k)
+    return s
+  }
+
+  function applySnapshot(s, event) {
+    if (!s) return
+    prevSnap = snap
+    snap = s
+    const now = Date.now()
+
+    if (prevSnap && event !== 'memory_boot') {
+      const pm = prevSnap.memory || {}
+      const cm = s.memory || {}
+      for (const o of cm.observations || []) if (!(pm.observations || []).includes(o)) addFlash('obs', o)
+      for (const o of cm.summaries || []) if (!(pm.summaries || []).includes(o)) addFlash('sum', o)
+      for (const [k, v] of Object.entries(cm.traits || {})) if ((pm.traits || {})[k] !== v) addFlash('trait', k)
+      const prevP = new Map((prevSnap.promises || []).map((p) => [p.id, p]))
+      for (const p of s.promises || []) {
+        const old = prevP.get(p.id)
+        if (!old || old.status !== p.status) addFlash('promise', p.id)
+        if (old && !old.asked_at && p.asked_at) addFlash('asked', p.id)
+      }
+      if (prevSnap.lang !== s.lang) langFlashUntil = now + 2200
+    }
+
+    if (event === 'call_started') {
+      langFlashUntil = now + 1200
+      if (s.callNumber >= 2 && s.openPromise && s.openPromise.asked_at) {
+        addFlash('promise', s.openPromise.id, 2600)
+        addFlash('asked', s.openPromise.id, 2600)
+        showBanner(s.lang === 'en'
+          ? `Call #${s.callNumber} — Haru opens with the promise from last time: “${s.openPromise.text}”`
+          : `${s.callNumber}회차 통화 — 지난 약속 “${s.openPromise.text}”을(를) 첫마디로 먼저 물어봤어요!`)
+      }
+    }
+
+    if (event !== 'memory_refresh') {
+      if (s.mic === 'ended' || s.stage >= 4) {
+        countdown = null
+      } else if (s.recovery && s.recovery.countdown) {
+        countdown = {
+          nextStage: s.recovery.countdown.nextStage,
+          totalMs: s.recovery.countdown.totalMs,
+          deadline: Date.now() + s.recovery.countdown.remainingMs,
+        }
+      } else {
+        countdown = null
+      }
+      updateCountdown()
+    }
+
+    renderAll()
+    clearTimeout(flashTimer)
+    flashTimer = setTimeout(() => renderAll(), 2150)
+  }
+
+  function renderAll() {
+    const s = snap
+    if (!s) return
+    renderStatus(s)
+    const memKey = JSON.stringify([s.memory, activeFlash('obs'), activeFlash('sum'), activeFlash('trait')])
+    if (memKey !== renderKeys.mem) { renderKeys.mem = memKey; renderMemory(s) }
+    const pKey = JSON.stringify([s.promises, activeFlash('promise'), activeFlash('asked'), s.lang])
+    if (pKey !== renderKeys.promise) { renderKeys.promise = pKey; renderPromises(s) }
+    const rKey = JSON.stringify([s.stage, s.mic, s.recovery && s.recovery.reason, s.recovery && s.recovery.keyword, s.recoveryLog, s.lang])
+    if (rKey !== renderKeys.recovery) { renderKeys.recovery = rKey; renderRecovery(s) }
+  }
+
+  // ------------------------------------------------------------------ render: status
+  function renderStatus(s) {
+    const live = Boolean(ws)
+    $('callLabel').textContent = live
+      ? `통화 중 · ${s.caller}`
+      : (s.callNumber ? `대화 기록 · ${s.caller}` : '통화 대기 중')
+    $('callNum').textContent = s.callNumber ? `CALL #${s.callNumber}` : '—'
+    $('liveDot').classList.toggle('on', live && s.mic !== 'ended')
+
+    const badge = $('langBadge')
+    badge.textContent = (s.lang || 'ko').toUpperCase()
+    badge.classList.toggle('lang-en', s.lang === 'en')
+    badge.classList.toggle('flash', Date.now() < langFlashUntil)
+    $('langSource').textContent = LANG_SOURCE_LABEL[s.langSource] || '—'
+
+    const mic = s.mic || 'idle'
+    const pair = MIC_LABEL[mic] || MIC_LABEL.idle
+    $('micLabel').textContent = pair[0]
+    $('micSub').textContent = (mic === 'listening' && s.stage > 0) ? `복구 ${s.stage}단계 뒤 대답을 기다리는 중` : pair[1]
+    const orb = $('micOrb')
+    orb.className = 'mic-orb ' + mic
+    orb.textContent = mic === 'speaking' ? '🔊' : mic === 'thinking' ? '…' : mic === 'ended' ? '✕' : '🎙'
+
+    const chipCurrent = chipLang()
+    if (chipCurrent !== lastChipLang) { lastChipLang = chipCurrent; renderChips() }
+  }
+
+  // ------------------------------------------------------------------ render: memory
+  function renderMemory(s) {
+    const mem = s.memory || {}
+    const traits = mem.traits || {}
+    const obs = mem.observations || []
+    const sums = mem.summaries || []
+    $('memCounts').textContent = `관찰 ${obs.length} · 요약 ${sums.length} · 성향 ${Object.keys(traits).length}`
+
+    const det = s.detection
+    if (det && det.lang) {
+      const koPct = Math.round((det.koShare || 0) * 100)
+      const enPct = 100 - koPct
+      $('meterKo').style.width = koPct + '%'
+      $('meterEn').style.width = enPct + '%'
+      $('langMeterText').textContent = `“${det.text}” → 한국어 ${koPct}% · EN ${enPct}% · ${det.lang.toUpperCase()}`
+    } else {
+      $('meterKo').style.width = '0%'
+      $('meterEn').style.width = '0%'
+      $('langMeterText').textContent = s.lang ? `아직 이 통화에서 감지된 발화가 없어요 (현재 ${s.lang.toUpperCase()})` : '아직 감지된 발화가 없어요'
+    }
+
+    const tBox = $('traits')
+    tBox.innerHTML = ''
+    const traitKeys = Object.keys(traits)
+    if (!traitKeys.length) {
+      tBox.appendChild(el('span', 'mem-empty', '발화 언어가 감지되면 여기에 기록돼요 (traits)'))
+    } else {
+      const activeTrait = flashSet('trait')
+      for (const k of traitKeys) {
+        tBox.appendChild(el('span', 'trait-chip' + (activeTrait.has(k) ? ' new' : ''), `${k}: ${traits[k]}`))
+      }
+    }
+
+    $('obsCount').textContent = String(obs.length)
+    const oBox = $('observations')
+    oBox.innerHTML = ''
+    if (!obs.length) {
+      oBox.appendChild(el('li', 'mem-empty', '아직 관찰이 없어요 — “오늘 좀 힘들었어요”라고 말해 보세요.'))
+    } else {
+      const active = flashSet('obs')
+      for (const text of [...obs].reverse()) oBox.appendChild(el('li', active.has(text) ? 'new' : '', text))
+    }
+
+    $('sumCount').textContent = String(sums.length)
+    const sBox = $('summaries')
+    sBox.innerHTML = ''
+    if (!sums.length) {
+      sBox.appendChild(el('li', 'mem-empty', '통화가 끝나면 한 줄 요약이 여기에 저장돼요.'))
+    } else {
+      const active = flashSet('sum')
+      for (const text of [...sums].reverse()) sBox.appendChild(el('li', active.has(text) ? 'new' : '', text))
+    }
+  }
+
+  // ------------------------------------------------------------------ render: promises
+  function statusLabel(p) {
+    if (p.status === 'open') return 'OPEN'
+    if (p.status === 'done') return '완료'
+    return '새 약속으로 대체됨'
+  }
+  function renderPromises(s) {
+    const box = $('promises')
+    box.innerHTML = ''
+    const promises = s.promises || []
+    const open = promises.find((p) => p.status === 'open') || null
+    $('promiseCount').textContent = promises.length ? `열린 약속 ${open ? 1 : 0} · 전체 ${promises.length}` : '없음'
+    if (!promises.length) {
+      box.appendChild(el('div', 'mem-empty', s.lang === 'en'
+        ? "No promise saved yet — try “I'll take a walk on Friday”."
+        : '아직 저장된 약속이 없어요 — “금요일에 산책할게요”라고 말해 보세요.'))
+      return
+    }
+    const activePromise = flashSet('promise')
+    const activeAsked = flashSet('asked')
+    if (open) {
+      const asked = Boolean(open.asked_at)
+      const flashing = activePromise.has(open.id) || activeAsked.has(open.id)
+      const card = el('div', 'promise-open' + (flashing ? ' new' : ''))
+      const top = el('div', 'promise-top')
+      top.appendChild(el('div', 'promise-text', open.text))
+      top.appendChild(el('span', 'badge ' + (asked ? 'asked' : 'open'), asked ? '첫마디로 물어봄 ✓' : 'OPEN'))
+      card.appendChild(top)
+      const meta = []
+      if (open.due_on) meta.push(`기한 ${open.due_on}`)
+      meta.push(`저장 ${fmtDateTime(open.created_at)}`)
+      if (asked) meta.push(`물어본 시각 ${fmtDateTime(open.asked_at)}`)
+      card.appendChild(el('div', 'promise-meta', meta.join(' · ')))
+      card.appendChild(el('div', 'promise-hint' + (asked ? ' asked' : ''), asked
+        ? '✓ 이번 통화 첫마디로 이 약속을 먼저 꺼냈어요'
+        : '→ 다음 통화가 오면 하루가 첫마디로 이 약속을 물어봅니다'))
+      box.appendChild(card)
+    }
+    const others = promises.filter((p) => !open || p.id !== open.id)
+    if (others.length) {
+      const wrap = el('div', 'promise-others')
+      for (const p of others) {
+        const row = el('div', 'promise-other' + (activePromise.has(p.id) ? ' new' : ''))
+        row.appendChild(el('s', '', p.text))
+        row.appendChild(el('span', 'badge ' + (p.status === 'done' ? 'done' : 'superseded'), statusLabel(p)))
+        wrap.appendChild(row)
+      }
+      box.appendChild(wrap)
+    }
+  }
+
+  // ------------------------------------------------------------------ render: recovery
+  function renderRecovery(s) {
+    const stage = s.stage || 0
+    $('stageBadge').textContent = stage
+      ? `STAGE ${stage}`
+      : (s.mic === 'listening' ? 'STAGE 0 · 타이머 작동 중' : 'STAGE 0')
+    document.querySelectorAll('#steps li').forEach((li) => {
+      const step = Number(li.dataset.step)
+      li.classList.toggle('done', step < stage)
+      li.classList.toggle('active', step === stage)
+    })
+
+    const reasonBox = $('recoveryReason')
+    reasonBox.innerHTML = ''
+    const log = s.recoveryLog || []
+    const last = log.length ? log[log.length - 1] : null
+    if (s.mic === 'ended' || stage >= 4) {
+      reasonBox.appendChild(el('span', '', '따뜻한 마무리까지 왔어요 — 오늘 통화를 하루가 먼저 닫았습니다.'))
+    } else if (stage > 0 && last) {
+      reasonBox.appendChild(el('strong', '', `${stage}단계 진행 중`))
+      reasonBox.appendChild(document.createTextNode(` · 원인: ${REASON_LABEL[last.reason] || last.reason}${last.keyword ? ` (“${last.keyword}”)` : ''}`))
+    } else if (s.mic === 'listening') {
+      reasonBox.appendChild(el('span', '', '듣는 중 — 타이머가 돌고 있어요. 아무 말 없이 기다리면 3.0초 뒤 1단계 복구가 시작됩니다.'))
+    } else if (s.mic === 'idle') {
+      reasonBox.appendChild(el('span', '', '전화를 걸고 조용히 기다리거나 “음…” 같은 짧은 발화를 보내면 복구 단계가 올라가는 걸 볼 수 있어요.'))
+    } else {
+      reasonBox.appendChild(el('span', '', '하루가 말을 마치면 침묵 타이머가 시작됩니다.'))
+    }
+
+    const logBox = $('recoveryLog')
+    logBox.innerHTML = ''
+    for (const entry of [...log].reverse()) {
+      const li = el('li')
+      li.appendChild(el('b', '', `${entry.stage}단계`))
+      li.appendChild(el('span', '', `${REASON_LABEL[entry.reason] || entry.reason}${entry.keyword ? ` · “${entry.keyword}”` : ''}`))
+      li.appendChild(el('span', '', fmtTime(entry.at)))
+      logBox.appendChild(li)
+    }
+  }
+
+  // ------------------------------------------------------------------ countdown
+  function updateCountdown() {
+    const fill = $('countdownFill')
+    const text = $('countdownText')
+    if (!countdown) {
+      fill.style.width = '0%'
+      fill.classList.remove('hot')
+      text.textContent = '—'
+      return
+    }
+    const remain = Math.max(0, countdown.deadline - Date.now())
+    const pct = countdown.totalMs > 0 ? Math.max(0, Math.min(1, remain / countdown.totalMs)) : 0
+    fill.style.width = (pct * 100).toFixed(1) + '%'
+    fill.classList.toggle('hot', Boolean(snap && snap.stage > 0) || countdown.nextStage > 1)
+    text.textContent = remain > 0 ? `${(remain / 1000).toFixed(1)}s → ${countdown.nextStage}단계` : `${countdown.nextStage}단계로 넘어가는 중…`
+  }
+  setInterval(updateCountdown, 100)
+
+  // ------------------------------------------------------------------ controls
+  function refreshControls() {
+    const connected = Boolean(ws && ws.readyState === 1)
+    const conn = $('conn')
+    conn.textContent = connected ? '통화 중' : '연결 안 됨'
+    conn.classList.toggle('on', connected)
+    $('callBtn').disabled = Boolean(ws) || replayActive
+    $('hangBtn').disabled = replayActive ? false : !ws
+    $('replayKo').disabled = replayActive
+    $('replayEn').disabled = replayActive
+    $('msg').disabled = replayActive || !connected
+    $('sendBtn').disabled = replayActive || !connected
+    for (const b of document.querySelectorAll('#chips button')) b.disabled = replayActive || !connected
+  }
+
+  function showBanner(text) {
+    const b = $('banner')
+    b.textContent = text
+    b.hidden = false
+    clearTimeout(bannerTimer)
+    bannerTimer = setTimeout(() => { b.hidden = true }, 7000)
+  }
+  function hideBanner() { clearTimeout(bannerTimer); $('banner').hidden = true }
+
+  // ------------------------------------------------------------------ chips
+  const CHIPS = {
+    ko: [
+      '오늘 좀 힘들었어요',
+      '신나는 노래 듣고 싶어요',
+      '금요일에 산책할게요',
+      '나 지난번에 뭐라고 했지?',
+      '음...',
+    ],
+    en: [
+      'Tuesday was really rough',
+      'Play something upbeat',
+      "I'll take a walk on Friday",
+      'What do you remember about me?',
+      'um...',
+    ],
+  }
+  const DTMF = [['1', 'DTMF 1'], ['2', 'DTMF 2'], ['3', 'DTMF 3']]
+
+  function chipLang() {
+    const v = $('lang').value
+    if (v === 'en') return 'en'
+    if (v === 'ko') return 'ko'
+    return snap && snap.lang === 'en' ? 'en' : 'ko'
+  }
+  function renderChips() {
+    const box = $('chips')
+    box.innerHTML = ''
+    const lang = chipLang()
+    for (const text of CHIPS[lang]) {
+      const b = el('button', '', text)
+      b.type = 'button'
+      b.addEventListener('click', () => sendPrompt(text))
+      box.appendChild(b)
+    }
+    for (const [d, label] of DTMF) {
+      const b = el('button', 'dtmf', label)
+      b.type = 'button'
+      b.addEventListener('click', () => sendDtmf(d))
+      box.appendChild(b)
+    }
+    refreshControls()
+  }
+
+  // ------------------------------------------------------------------ API memory fallback
   async function refreshMemory(caller) {
     try {
       const res = await fetch('/api/memory?caller=' + encodeURIComponent(caller))
       const data = await res.json()
-      const m = data.memory || {}
-      const lines = []
-      lines.push(`<b>저장된 약속</b>: ${data.promise ? `${escapeHtml(data.promise.text)} (${data.promise.due_on || '기한 없음'})` : '없음'}`)
-      lines.push(`<b>관찰</b>: ${m.observations?.length ? m.observations.map(escapeHtml).join(' · ') : '없음'}`)
-      lines.push(`<b>요약</b>: ${m.summaries?.length ? m.summaries.slice(-2).map(escapeHtml).join(' / ') : '없음'}`)
-      $('memory').innerHTML = lines.join('<br />')
+      const base = snap || idleSnapshot(caller)
+      const memory = data.memory || {}
+      const promises = data.promises || []
+      const next = {
+        ...base,
+        caller,
+        memory: {
+          traits: memory.traits || {},
+          observations: memory.observations || [],
+          summaries: memory.summaries || [],
+          callCount: memory.callCount || 0,
+          lastCallAt: memory.lastCallAt || null,
+        },
+        promises,
+        openPromise: promises.find((p) => p.status === 'open') || null,
+      }
+      applySnapshot(next, memBootstrapped ? 'memory_refresh' : 'memory_boot')
+      memBootstrapped = true
     } catch { /* ignore */ }
   }
 
-  function escapeHtml(s) {
-    return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+  // ------------------------------------------------------------------ two-call replay
+  const REPLAY = {
+    ko: {
+      caller: 'demo-haru',
+      call1Note: '1회차 통화 — 목소리를 듣고, 신청곡을 틀고, 작은 약속 하나를 저장합니다',
+      call1: [
+        { text: '오늘 좀 힘들었어요', pause: 750 },
+        { text: '신나는 노래 듣고 싶어요', pause: 1050 },
+        { text: '금요일에 산책할게요', pause: 1050 },
+      ],
+      call2Note: '2회차 통화 — 같은 번호로 다시 걸었어요. 하루의 첫마디가 1회차의 약속을 먼저 꺼냅니다',
+      call2: [{ text: '갔다 왔어요', pause: 750 }],
+      done: '2회차 통화가 이어지고 있어요 — 이제 직접 말을 걸어 보세요.',
+    },
+    en: {
+      caller: 'demo-haru-en',
+      call1Note: 'Call #1 — she listens, plays a song request, and saves one small promise',
+      call1: [
+        { text: 'Tuesday was really rough', pause: 750 },
+        { text: 'Play something upbeat', pause: 1050 },
+        { text: "I'll take a walk on Friday", pause: 1050 },
+      ],
+      call2Note: 'Call #2 — same number. Her first line is the promise from call #1.',
+      call2: [{ text: 'I did!', pause: 750 }],
+      done: 'Call #2 is still live — talk to Haru yourself now.',
+    },
   }
 
-  $('callBtn').addEventListener('click', connect)
-  $('hangBtn').addEventListener('click', hangup)
-  $('sendBtn').addEventListener('click', () => { sendPrompt($('msg').value); $('msg').value = '' })
-  $('msg').addEventListener('keydown', (e) => { if (e.key === 'Enter') { sendPrompt($('msg').value); $('msg').value = '' } })
-  document.querySelectorAll('[data-say]').forEach((b) => b.addEventListener('click', () => sendPrompt(b.dataset.say)))
-  document.querySelectorAll('[data-dtmf]').forEach((b) => b.addEventListener('click', () => {
-    if (!ws || ws.readyState !== 1) return
-    addMessage('note', `DTMF ${b.dataset.dtmf} 전송`)
-    ws.send(JSON.stringify({ type: 'dtmf', digit: b.dataset.dtmf }))
-  }))
+  function cancelReplay() {
+    replayCancelled = true
+    if (ws) ws.close()
+  }
 
-  setConnected(false)
-  refreshMemory($('caller').value)
+  function hangupAndWait() {
+    return new Promise((resolve) => {
+      if (!ws) return resolve()
+      const sock = ws
+      let done = false
+      const finish = () => { if (done) return; done = true; setTimeout(resolve, 280) }
+      sock.addEventListener('close', finish, { once: true })
+      setTimeout(finish, 900)
+      sock.close()
+    })
+  }
+
+  async function runReplay(lang) {
+    if (replayActive) return
+    replayActive = true
+    replayCancelled = false
+    refreshControls()
+    const script = REPLAY[lang]
+    const caller = `${script.caller}-${Math.random().toString(36).slice(2, 6)}`
+    $('caller').value = caller
+    $('lang').value = lang
+    hideBanner()
+    renderChips()
+    refreshControls()
+    try {
+      // ---------- Call #1 ----------
+      await connect({ caller, lang })
+      await waitForTurnAfter(0)
+      showBanner(script.call1Note)
+      await sleep(650)
+      for (const step of script.call1) {
+        if (replayCancelled) throw new Error('cancelled')
+        const before = turnsCompleted
+        sendPrompt(step.text)
+        await waitForTurnAfter(before)
+        await sleep(step.pause)
+      }
+      if (replayCancelled) throw new Error('cancelled')
+      await hangupAndWait()
+      await sleep(520)
+      if (replayCancelled) throw new Error('cancelled')
+      // ---------- Call #2 ----------
+      await connect({ caller, lang })
+      await waitForTurnAfter(0)
+      showBanner(script.call2Note)
+      await sleep(1200)
+      for (const step of script.call2) {
+        if (replayCancelled) throw new Error('cancelled')
+        const before = turnsCompleted
+        sendPrompt(step.text)
+        await waitForTurnAfter(before)
+        await sleep(step.pause)
+      }
+      if (!replayCancelled) showBanner(script.done)
+    } catch (err) {
+      if (!err || err.message !== 'cancelled') addMessage('note', '리플레이 중 연결이 끊겼어요 — 서버 상태를 확인해 주세요.')
+    } finally {
+      replayActive = false
+      replayCancelled = false
+      refreshControls()
+    }
+  }
+
+  // ------------------------------------------------------------------ wiring
+  $('callBtn').addEventListener('click', () => { hideBanner(); connect().catch(() => {}) })
+  $('hangBtn').addEventListener('click', () => { if (replayActive) cancelReplay(); else hangup() })
+  $('sendBtn').addEventListener('click', () => { sendPrompt($('msg').value); $('msg').value = '' })
+  $('msg').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { sendPrompt($('msg').value); $('msg').value = '' }
+  })
+  $('lang').addEventListener('change', () => {
+    renderChips()
+    if (!ws && snap && snap.mic === 'idle') {
+      snap = { ...snap, lang: $('lang').value === 'en' ? 'en' : 'ko' }
+      renderAll()
+    }
+  })
+  $('replayKo').addEventListener('click', () => runReplay('ko'))
+  $('replayEn').addEventListener('click', () => runReplay('en'))
+
+  // initial paint
+  applySnapshot(idleSnapshot(), 'idle')
+  renderChips()
+  refreshControls()
+  refreshMemory($('caller').value.trim() || 'demo-caller')
 })()
 </script>
 </body>

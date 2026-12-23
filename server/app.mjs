@@ -25,6 +25,7 @@ import {
   validateTwilioSignature,
 } from './twilio.mjs'
 import { SMS_REPLY } from './persona.mjs'
+import { detectLanguage } from './language.mjs'
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -175,12 +176,23 @@ export async function startServer({ env = process.env, llm: injectedLlm } = {}) 
             ? `wss://${config.publicDomain}/ws`
             : `ws://${host}/ws`
           const caller = params.From || params.Caller || ''
-          const lang = params.lang || params.customParameters?.lang || 'ko'
+          // Conversation Relay's default language profile follows the caller:
+          // an explicit ?lang= param wins, otherwise the language trait Haru
+          // remembered from their last call, otherwise Korean.
+          const explicitLang = params.lang || params.customParameters?.lang || ''
+          let lang = ''
+          if (explicitLang === 'en' || explicitLang === 'ko') {
+            lang = explicitLang
+          } else if (caller) {
+            const trait = store.peekMemory(caller)?.traits?.language
+            if (trait === 'en' || trait === 'ko') lang = trait
+          }
+          if (!lang) lang = 'ko'
           const xml = buildConversationRelayTwiml({
             wsUrl,
             caller,
             lang,
-            language: config.language,
+            language: lang === 'en' ? config.languageEn : config.language,
             ttsProvider: config.ttsProvider,
             voice: config.voice,
             speechTimeout: config.speechTimeout,
@@ -194,7 +206,7 @@ export async function startServer({ env = process.env, llm: injectedLlm } = {}) 
           const from = params.From || params.from || 'sms-caller'
           const bodyText = params.Body || params.body || ''
           if (bodyText.trim()) store.addObservation(from, `문자로 보냈다: ${bodyText.trim().slice(0, 80)}`)
-          const lang = /[a-z]{4,}/i.test(bodyText) && !/[가-힣]/.test(bodyText) ? 'en' : 'ko'
+          const lang = detectLanguage(bodyText, 'ko') === 'en' ? 'en' : 'ko'
           res.writeHead(200, { 'content-type': 'text/xml; charset=utf-8' })
           res.end(buildSmsTwiml(SMS_REPLY[lang]))
           return
@@ -259,6 +271,7 @@ export async function startServer({ env = process.env, llm: injectedLlm } = {}) 
         callerId: q.get('caller') || undefined,
         lang: q.get('lang') || undefined,
         sessionId: q.get('sessionId') || undefined,
+        hud: q.get('hud') === '1',
       },
       makeSilence: (opts) => createSilenceTimer(opts),
       logger: console,

@@ -48,6 +48,7 @@ export function loadConfig(env = process.env) {
     voice: env.HARU_VOICE || 'cgSgspJ2msm6clMCkdW9',
     ttsProvider: env.HARU_TTS_PROVIDER || 'ElevenLabs',
     language: env.HARU_LANGUAGE || 'ko-KR',
+    languageEn: env.HARU_LANGUAGE_EN || 'en-US',
     speechTimeout: env.HARU_SPEECH_TIMEOUT || '1800',
     // Recovery timings in ms: [after speech, stage1, stage2, stage3]
     silenceDelays: parseDelays(env.SILENCE_DELAYS_MS),
