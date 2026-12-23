@@ -27,17 +27,17 @@ export function createSilenceTimer({
       const cur = sessions.get(id)
       if (!cur) return
       cur.handle = null
-      advance(id)
+      advance(id, 'silence')
     }, delay)
   }
 
-  function advance(id) {
+  function advance(id, reason = 'silence') {
     const s = sessions.get(id)
     if (!s) return
     if (s.stage >= delays.length) return
     s.stage += 1
     const stage = s.stage
-    onStage?.(id, stage)
+    onStage?.(id, stage, reason)
     if (stage >= delays.length) {
       sessions.delete(id)
       onClose?.(id)
@@ -74,7 +74,7 @@ export function createSilenceTimer({
         cancel(s.handle)
         s.handle = null
       }
-      advance(id)
+      advance(id, 'misrecognition')
     },
 
     stage(id) {

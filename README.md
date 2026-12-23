@@ -14,12 +14,15 @@
 | **Dependencies** | `ws` only (OpenAI is called with built-in `fetch`; no SDK needed) |
 | **Event bindings** | Twilio Conversation Relay via `<ConversationRelay>` TwiML + WebSocket JSON protocol |
 | **Reply engine** | OpenAI (streaming + tools) when `OPENAI_API_KEY` is set · deterministic **local DJ brain** otherwise |
+| **Language** | Korean ↔ English auto-detected from every utterance (Hangul vs Latin ratio, `server/language.mjs`). Replies, recovery copy, the stored language trait and the next call's `<ConversationRelay language>` follow the caller. An explicit `--lang ko` / `?lang=ko` still works as the starting language. |
 | **Memory** | JSON store under `data/` — profiles (traits, observations, summaries) + promises |
-| **Works offline** | Yes: web simulator at `/`, CLI simulator (`npm run sim`), 38 automated tests |
+| **Live HUD** | Split simulator dashboard: call transcript + mic/silence countdown on the left; `traits / observations / summaries`, `promises` and the `1 → 2 → 3 → 4` recovery ladder updating live on the right. HUD frames (`type:'hud'`) are sent only to simulator connections (`?hud=1`), never to Twilio. |
+| **Two-call replay** | One click (`▶ 2회차 리플레이 · KO` / `▶ 2-call replay · EN`) in the web simulator runs the whole arc: call #1 saves a promise, hangs up, call #2 opens with that promise. |
+| **Works offline** | Yes: web simulator at `/`, CLI simulator (`npm run sim`), 46 automated tests |
 
 ```bash
 npm install
-npm test          # 38 tests (persona/recovery, silence timer, store, DJ brain, OpenAI streaming mock, TwiML/signature, WebSocket end-to-end)
+npm test          # 46 tests (language, persona/recovery, silence timer, store, DJ brain, bilingual HUD + replay page, OpenAI streaming mock, TwiML/signature, WebSocket end-to-end)
 npm start         # http://localhost:3000  → local web simulator (talks the real Conversation Relay WebSocket protocol)
 npm run sim       # CLI simulator (same protocol) — use --caller demo-caller --lang ko or --script "…;…"
 ```
@@ -32,11 +35,11 @@ No Twilio account and no OpenAI key are needed to run and test the whole convers
 
 | Criterion | What the judges will see |
 |---|---|
-| **Technological implementation** | Twilio **Conversation Relay** voice (TwiML `<ConversationRelay>` at `POST /twiml` + WebSocket at `/ws`) on Node 22+, token-streamed replies (`{type:'text', token, last}`), **interrupt cancellation** (`AbortController`), a **3-stage silence timer**, two custom tools (`play_song_clip`, `save_promise`) that emit a Conversation Relay `play` message / write the promise store, and a structured **listener memory store** (traits · observations · summaries · promises). Optional OpenAI streaming with `tool_calls`, with automatic fallback to the built-in local DJ brain. |
-| **Design** (natural for a real caller: turn-taking, voice, error handling) | §6 — a **three-stage silence & misrecognition recovery** that always sounds like Haru, never like an error dialog: soft retry → paraphrase-and-confirm → another route (DTMF or SMS) → warm close. Turn Detection is on in the TwiML; interruptions are handled, not punished. |
-| **Potential impact** (a memorable experience people want to call back) | The whole product is the **second call**. The promise saved on call #1 is the reason to call #2 — demonstrated live in the video with the same phone number, two real calls. |
-| **Innovation** (beyond a standard support bot) | Not a support bot and not an AI companion: a **ritual** — late-night radio in the Korean 심야 라디오 tradition, where the DJ knows the regulars. The "memory" is used to keep a tiny human promise, not to serve a ticket. |
-| **Presentation** | A 2:40 video that opens on the real call (first 10–15 s), not on a slide deck. Script: [`video-script-en.md`](./video-script-en.md). |
+| **Technological implementation** | Twilio **Conversation Relay** voice (TwiML `<ConversationRelay>` at `POST /twiml` + WebSocket at `/ws`) on Node 22+, token-streamed replies (`{type:'text', token, last}`), **interrupt cancellation** (`AbortController`), a **3-stage silence timer**, **per-utterance Korean/English detection** (`server/language.mjs`) that flips the reply language, the stored profile trait and the next call's TwiML language, two custom tools (`play_song_clip`, `save_promise`) that emit a Conversation Relay `play` message / write the promise store, a structured **listener memory store** (traits · observations · summaries · promises), and simulator-only **`hud` frames** that push every memory/promise/recovery change to the live dashboard. Optional OpenAI streaming with `tool_calls`, with automatic fallback to the built-in local DJ brain. |
+| **Design** (natural for a real caller: turn-taking, voice, error handling) | §6 — a **three-stage silence & misrecognition recovery** that always sounds like Haru, never like an error dialog: soft retry → paraphrase-and-confirm → another route (DTMF or SMS) → warm close. Turn Detection is on in the TwiML; interruptions are handled, not punished. In the simulator the 1→2→3→4 ladder and the silence countdown are visible live, so the mechanism is seen, not just described. |
+| **Potential impact** (a memorable experience people want to call back) | The whole product is the **second call**. The promise saved on call #1 is the reason to call #2 — demonstrated live in the video with the same phone number, two real calls, and one click (`2회차 리플레이`) in the simulator. |
+| **Innovation** (beyond a standard support bot) | Not a support bot and not an AI companion: a **ritual** — late-night radio in the Korean 심야 라디오 tradition, where the DJ knows the regulars. The "memory" is used to keep a tiny human promise, not to serve a ticket. English-speaking callers can walk in mid-ritual: Haru answers in English from the first English sentence and remembers that too. |
+| **Presentation** | A 2:40 video that opens on the real call (first 10–15 s), not on a slide deck. Script: [`video-script-en.md`](./video-script-en.md). The split HUD at `/` gives the judge a second screen where "she really remembers" is visible at a glance. |
 
 **Track:** Track 2 — The Voice-First NPC (a persona/character that lives in real-time calls).
 
@@ -59,6 +62,8 @@ Two things make call #2 work:
    (e.g. preferred language). `openCall()` reads the memory and opens with the promise first, then an observation,
    and `buildSystemPrompt()` injects the same memory into the system prompt for OpenAI replies. The structure
    (traits / observations / summaries) mirrors Twilio Conversation Memory so it can be swapped for the managed store.
+   In the web simulator the `▶ 2회차 리플레이` / `▶ 2-call replay` button replays this exact arc in one tap: call #1
+   saves the promise, hangs up, call #2 opens with it, and the HUD's promise card flips to `첫마디로 물어봄 ✓`.
 2. **A tiny structured promise store** (`data/promises.json`) — `save_promise` writes
    `{ caller, text, due_on, created_at, status }`. At the start of the next call it is read so Haru can quote the
    promise **exactly** ("금요일에 산책하기"), even though the summary was paraphrased.
@@ -96,10 +101,11 @@ flowchart LR
 |---|---|
 | `server/index.mjs` | Entry point (`npm start`): boots the server and prints URLs. |
 | `server/app.mjs` | HTTP + WebSocket server: `/twiml`, `/ws`, `/sms` (alias `/webhook`), `/conversation-relay-callback`, `/health`, `/api/onair`, `/api/memory`, static simulator + clips. |
-| `server/relay-session.mjs` | Conversation Relay protocol state machine: `setup` → greeting, `prompt` (partial `last:false` ignored) → streamed reply, `dtmf` → answer, `interrupt` → abort stream, `error` → jump to Stage 3. |
-| `server/dj.mjs` | Haru's brain. Local rule-based mode: memory greeting, promise extraction + due date, mood → song clip, empathy/observations, radio ritual turn sequence. OpenAI mode: streaming + `play_song_clip` / `save_promise` tool calls, falls back to local on error. |
+| `server/relay-session.mjs` | Conversation Relay protocol state machine: `setup` → greeting, `prompt` (partial `last:false` ignored) → streamed reply, `dtmf` → answer, `interrupt` → abort stream, `error` → jump to Stage 3. Tracks recovery stage/reason/keyword and pushes simulator-only `{type:'hud', event, snapshot}` frames. |
+| `server/dj.mjs` | Haru's brain. Local rule-based mode: memory greeting, promise extraction + due date (Korean and English weekdays), mood → song clip, empathy/observations, radio ritual turn sequence. Auto-detects the utterance language, switches reply language, persists the `language` trait and yields a `language` event for the HUD. OpenAI mode: streaming + `play_song_clip` / `save_promise` tool calls, falls back to local on error. |
 | `server/llm.mjs` | OpenAI-compatible `/chat/completions` SSE streaming client + tool schemas. |
 | `server/persona.mjs` | System prompt, greetings, Stage 1–4 recovery copy (ko/en), DTMF answers, SMS reply. Mirrors [`prompts/haru-persona.md`](./prompts/haru-persona.md). |
+| `server/language.mjs` | Per-utterance Korean/English detection from the transcript (Hangul syllables vs Latin letters); returns `null` for numbers/silence so the session language is kept. |
 | `server/recovery.mjs` | Filler/backchannel/too-short classification, keyword extraction for Stage-2 paraphrase, tokenization. |
 | `server/silence-timer.mjs` | Per-conversation timers: 3.0 s → Stage 1, 3.5 s → Stage 2 → 3 → 4 + `end`. Failed turns jump one stage immediately. Injectable clock for tests. |
 | `server/store.mjs` | Atomic JSON memory store, promise store, call log, ON AIR snapshot (caller ids masked), clip manifest loader. |
@@ -125,7 +131,7 @@ flowchart LR
 | Attribute | Value | Why |
 |---|---|---|
 | `url` | `wss://<TWILIO_VOICE_PUBLIC_DOMAIN>/ws` | Conversation Relay socket (set via `<Parameter name="caller">` and `lang`). |
-| `language` | `ko-KR` (`HARU_LANGUAGE`) | Korean callers; English handled per reply. |
+| `language` | `ko-KR` / `en-US` — follows the caller's stored language trait (e.g. `en-US` after a call where they spoke English). `HARU_LANGUAGE` / `HARU_LANGUAGE_EN` set the defaults. |
 | `ttsProvider` / `voice` | `ElevenLabs` (`HARU_TTS_PROVIDER`) / voice id (`HARU_VOICE`, default `cgSgspJ2msm6clMCkdW9`) | Warm female radio-DJ voice. |
 | `turnDetection` | `true` | Semantics-aware end-of-turn. |
 | `speechTimeout` | `1800` (`HARU_SPEECH_TIMEOUT`) | Radio pace. |
@@ -157,6 +163,7 @@ OPENAI_BASE_URL=https://api.openai.com/v1
 HARU_VOICE=...
 HARU_TTS_PROVIDER=ElevenLabs
 HARU_LANGUAGE=ko-KR
+HARU_LANGUAGE_EN=en-US
 HARU_SPEECH_TIMEOUT=1800
 SILENCE_DELAYS_MS=3000,3500,3500,3500
 DATA_DIR=./data
@@ -174,16 +181,36 @@ ngrok http 3000                  # then set TWILIO_VOICE_PUBLIC_DOMAIN to the ng
 When `TWILIO_AUTH_TOKEN` is set, requests to `/twiml` and `/sms` without a valid `X-Twilio-Signature` are rejected
 with 403 (`REQUIRE_TWILIO_SIGNATURE=false` disables it for local experiments).
 
-### Local web simulator (no Twilio needed)
+### Local web simulator & Live Call HUD (no Twilio needed)
 
 Open `http://localhost:3000/` after `npm start`:
 
-- "전화 걸기" opens a real WebSocket to `/ws` and sends the same `setup` JSON Conversation Relay sends.
-- Typing a message sends `{type:'prompt', voicePrompt, last:true}`; partial transcripts, DTMF (`1`–`3`) and
-  interrupts follow the same protocol.
-- Stay silent after Haru finishes to watch the real server-side 3.0 s → Stage 1 → Stage 2 → Stage 3 → warm close.
-- Use the same caller ID twice to see call #2 open with call #1's promise.
-- The memory panel calls `/api/memory?caller=…`; `/onair` shows the promise cards and call summaries (masked numbers).
+- **Left — the call.** "전화 걸기" opens a real WebSocket to `/ws` and sends the same `setup` JSON Conversation Relay
+  sends. Typing a message sends `{type:'prompt', voicePrompt, last:true}`; partial transcripts, DTMF (`1`–`3`) and
+  interrupts follow the same protocol. The mic row shows where the call is (listening / thinking / Haru speaking /
+  ended) with the live countdown to the next recovery stage.
+- **Right — the live HUD.** Every server-side change arrives as a `{type:'hud', event, snapshot}` frame (`?hud=1`,
+  simulator only — Twilio connections never see it):
+  - **기억 MEMORY** — `traits`, `observations`, `summaries`, plus the per-utterance language meter (KO% / EN% of the
+    last utterance and the detected language). New items flash as they appear.
+  - **약속 PROMISES** — the open promise card (text, due date, status) and older ones. On call #2 the card flips to
+    `첫마디로 물어봄 ✓` the moment Haru opens the call with it.
+  - **침묵·오인식 복구 RECOVERY 1→2→3** — a four-step ladder (soft retry → paraphrase & confirm → DTMF / SMS →
+    warm close) with the active step glowing, the trigger reason (silence / misrecognition / technical error), a
+    recovery log and the silence countdown bar.
+- **원클릭 데모 replayer** — `▶ 2회차 리플레이 · KO` and `▶ 2-call replay · EN` run the whole two-call arc for you:
+  call #1 (rough day → song request → "I'll take a walk on Friday" / "금요일에 산책할게요"), hang up, then call #2
+  from the same fresh caller ID so Haru's first line is that promise. After the replay the call stays live so you can
+  keep talking.
+- **Auto language switching** — start the call in `자동 감지 (Auto)`, or with an explicit language. Whatever the
+  caller types, `server/language.mjs` scores Hangul vs Latin letters: "Hello, how is your night going?" flips the reply,
+  the recovery copy, the HUD badge and the stored `language` trait to English; a Korean sentence flips it back. The
+  next call's TwiML `<ConversationRelay language>` follows the trait (`en-US` / `ko-KR`).
+- **Silence & misrecognition on demand** — stay quiet after Haru finishes to watch the real server-side
+  3.0 s → Stage 1 → Stage 2 → Stage 3 → warm close, or send `음...` / `um...` three times to climb the ladder
+  immediately (1 → 2 → 3).
+- Use the same caller ID twice to see call #2 open with call #1's promise even without the replay button.
+- The `/onair` page shows promise cards and call summaries (masked numbers).
 
 `npm run sim` does the same in the terminal:
 
@@ -198,7 +225,7 @@ npm run sim -- --caller demo-caller --script "화요일이 힘들었어요;금�
 
 | Memory type | Examples from Radio Haru | Stored in |
 |---|---|---|
-| **Traits** (factual, durable) | preferred language (`{language:'ko'}`) | `data/memory.json` → `profiles[caller].traits` |
+| **Traits** (factual, durable) | preferred language (`{language:'ko'}` / `{language:'en'}` — updated automatically from the last utterance) | `data/memory.json` → `profiles[caller].traits` |
 | **Observations** | "화요일이 힘들었다", "upbeat 분위기의 노래를 신청했다", "약속을 했다: 금요일에 산책하기" | `profiles[caller].observations` (last 20) |
 | **Summaries** | "통화: 화요일이 힘들었어요 / 신나는 노래 듣고 싶어요 · 약속: 금요일에 산책하기" | `profiles[caller].summaries` (last 10), written at call end |
 | **Our own structured promise** | `{ text: "금요일에 산책하기", due_on: "2026-12-18", status: "open" }` | `data/promises.json` |
@@ -222,7 +249,7 @@ never a system message ("Sorry, I didn't understand that.").
 | Signal | How we know it | Stage triggers |
 |---|---|---|
 | **Silence** | After Haru's `last:true` the session starts a timer per conversation (`server/silence-timer.mjs`). | 3.0 s → Stage 1 · 3.5 s more → Stage 2 · 3.5 s more → Stage 3 · 3.5 s more → warm close + `{type:'end'}` |
-| **Misrecognition / non-answer** | Conversation Relay has no transcript confidence, so `server/recovery.mjs` classifies the text: `backchannel` ("음", "어", "네"…), `too_short`, `unclear` (repeat of Haru's last word), `empty`. | Any of these → one failed turn → next stage immediately |
+| **Misrecognition / non-answer** | Conversation Relay has no transcript confidence, so `server/recovery.mjs` classifies the text: `backchannel` ("음", "어", "네"…), `too_short`, `unclear` (repeat of Haru's last word), `empty`. | Any of these → one failed turn → next stage immediately (1st failed turn → Stage 1, 2nd → Stage 2, 3rd → Stage 3, 4th → warm close) |
 | **Interrupt** | `{type:'interrupt'}` | **Not** a failure. Abort the stream, listen; if the caller then says nothing for 3.0 s → Stage 1 |
 | **Technical error** | `{type:'error'}` message | Skip straight to Stage 3, then 3.5 s → warm close |
 
@@ -284,17 +311,18 @@ radio-haru/
 │   ├── silence-timer.mjs      ← per-conversation stage timers
 │   ├── store.mjs              ← memory/promise/call JSON stores + clip manifest
 │   ├── twilio.mjs             ← TwiML builders + signature validation
+│   ├── language.mjs           ← per-utterance Korean/English detection (Hangul vs Latin ratio)
 │   ├── sim-cli.mjs            ← CLI simulator (npm run sim)
 │   ├── config.mjs             ← environment configuration
 ├── scripts/make-clips.mjs     ← regenerates public/clips (npm run clips)
 ├── public/
-│   ├── simulator/index.html   ← local web simulator (real WS protocol)
+│   ├── simulator/index.html   ← split Live Call HUD + one-click two-call replay (real WS protocol)
 │   ├── onair/index.html       ← ON AIR demo page
 │   └── clips/                 ← 4 × 15 s original WAV clips + manifest.json
 ├── data/                      ← runtime JSON (git-ignored): memory.json · promises.json · calls.json
-└── tests/                     ← node:test suites (npm test)
+└── tests/                     ← node:test suites (npm test, 46 tests)
     ├── recovery.test.mjs · silence-timer.test.mjs · store.test.mjs · dj.test.mjs
-    ├── llm.test.mjs · twilio.test.mjs · server.test.mjs
+    ├── language.test.mjs · hud.test.mjs · llm.test.mjs · twilio.test.mjs · server.test.mjs
 ```
 
 ---
